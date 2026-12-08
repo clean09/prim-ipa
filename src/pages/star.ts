@@ -7,6 +7,7 @@ import { icon } from '../ui/icons';
 import { sfx } from '../ui/fx';
 import { EL_COLORS, EL_NAMES, StarState, StellarModel, blackbody, fmtYears } from '../star/model';
 import { StarView } from '../star/render';
+import { activity } from '../star/activity';
 import { scramble } from '../ui/motion';
 import { go, onHidden } from '../core/nav';
 import { takeStarPreset } from '../star/preset';
@@ -172,7 +173,39 @@ export function mountStar(root: HTMLElement) {
   let hrCanvas: HTMLCanvasElement | null = null;
   let hrCache: { pts: [number, number, number][]; } | null = null;
   let tabT = 0;
+  // Oberfläche und Umgebung: Werte aus activity.ts (dieselben, die der Renderer zeichnet), halbsekündlich nachgeführt
+  let actEl: HTMLElement | null = null, actT = 0;
+  const level = (x: number) => x < 0.04 ? L('keine', 'none') : x < 0.25 ? L('schwach', 'weak') : x < 0.55 ? L('mäßig', 'moderate') : x < 0.85 ? L('stark', 'strong') : L('sehr stark', 'very strong');
+  function fillAct() {
+    if (!actEl) return;
+    const a = activity(model, st);
+    actEl.innerHTML = '';
+    const lk = model.segs[st.seg].look;
+    if (!(lk === 'Star' || lk === 'Flash' || lk === 'Nebula' || lk === 'Proto' || lk === 'BrownDwarf')) return;
+    const kv = h('dl', { class: 'kv' });
+    const row = (k: string, v: string) => kv.append(h('dt', null, k), h('dd', null, v));
+    row(L('Konvektion', 'Convection'), a.bands ? L('Wolkenbänder, voll durchmischt', 'cloud bands, fully mixed')
+      : a.conv > 0.5 ? `${L('brodelnde Hülle', 'boiling envelope')} · ≈ ${N(Math.max(6, a.cells))} ${L('Zellen am Umfang', 'cells around')}`
+      : a.conv > 0.05 ? L('nur dünne Schicht', 'thin layer only') : L('keine – ruhige Strahlungshülle', 'none – calm radiative envelope'));
+    row(L('Magnetfeld', 'Magnetic field'), level(a.dynamo) + (a.conv < 0.05 ? L(' (kein Dynamo ohne Konvektion)', ' (no dynamo without convection)') : ''));
+    row(L('Flecken', 'Spots'), level(a.spots));
+    row(L('Flares und Stürme', 'Flares and storms'), level(Math.max(a.flares, a.storms)));
+    row(L('Korona', 'Corona'), a.coronaT > 0 ? `≈ ${F(a.coronaT / 1e6, 1)} ${L('Mio. K', 'million K')}` : L('keine heiße Korona', 'no hot corona'));
+    if (a.mdot > 0) {
+      const kind = { none: '', solar: L('magnetischer Wind', 'magnetic wind'), cool: L('kühler Riesenwind', 'cool giant wind'), dust: L('staubiger Riesenwind', 'dusty giant wind'), line: L('vom Licht getrieben', 'driven by light'), wr: L('dichter Wolf-Rayet-Wind', 'dense Wolf-Rayet wind') }[a.windKind];
+      row(L('Massenverlust', 'Mass loss'), `${sci(a.mdot)} M☉/${L('Jahr', 'yr')}${kind ? ' · ' + kind : ''}`);
+      row(L('Windtempo', 'Wind speed'), `≈ ${N(a.vWind)} km/s`);
+    }
+    if (a.rotDays > 0) row(L('Rotation', 'Rotation'), a.rotDays < 2 ? `≈ ${F(a.rotDays * 24, 0)} h` : a.rotDays > 730 ? `≈ ${F(a.rotDays / 365.25, 0)} ${L('Jahre', 'years')}` : `≈ ${F(a.rotDays, 0)} ${L('Tage', 'days')}`);
+    const extra = [a.oblate > 0.03 ? L('abgeplattet, Pole heller', 'flattened, poles brighter') : '', a.disk > 0.05 ? L('Gasscheibe (Be-Stern)', 'gas disc (Be star)') : '',
+      a.bump > 0.01 ? L('Riesenzellen beulen den Rand aus', 'giant cells deform the limb') : '', a.dust > 0.05 ? L('Staubschalen im Wind', 'dust shells in the wind') : ''].filter(Boolean);
+    if (extra.length) row(L('Besonderes', 'Special'), extra.join(' · '));
+    actEl.append(h('h3', { class: 'lbl', style: { margin: '16px 0 6px' } }, L('Oberfläche und Umgebung', 'Surface and surroundings')), kv,
+      h('p', { class: 'muted small', style: { marginTop: '6px' } }, L('Abgeleitet aus Temperatur, Radius, Masse, Leuchtkraft, Alter und Rotation. Richtwerte, keine Messung.', 'Derived from temperature, radius, mass, luminosity, age and rotation. Guide values, not measurements.')));
+  }
+
   function renderTab(force = false) {
+    if (lastTab === 'phase' && actEl && !force && st.seg === lastSeg && performance.now() - actT > 500) { actT = performance.now(); fillAct(); }
     if (!force && st.seg === lastSeg && lastTab !== 'hr' && lastTab !== 'inside') return;
     // HR/Innen laufend nachführen, aber nicht in jedem Bild (DOM/2D-Zeichnen)
     const now = performance.now();
@@ -224,12 +257,14 @@ export function mountStar(root: HTMLElement) {
     }
     if (!force && st.seg === lastSeg) return;
     lastSeg = st.seg;
-    tabBody.innerHTML = '';
+    tabBody.innerHTML = ''; actEl = null;
     if (lastTab === 'phase') {
+      actEl = h('div', { class: 'sl-act' }); fillAct();
       tabBody.append(h('p', { class: 'sl-text' }, s.text || '–'),
         h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
           h('span', { class: 'badge', style: { color: GROUP_COL[s.group], borderColor: GROUP_COL[s.group] } }, GROUP_NAME()[s.group]),
           h('span', { class: 'badge' }, `${L('Dauer', 'Duration')} ≈ ${fmtYears(s.years)}`)),
+        actEl,
         isEn() ? h('p', { class: 'muted small', style: { marginTop: '8px' } }, 'Phase descriptions are in German (as in the desktop version).') : '',
         s.look === 'BlackHole' ? bhButton() : '');
     } else {

@@ -2,6 +2,7 @@
 // Granulation aus M/(T·R) (wie Desktop LifeScene.Apply), Wind aus L und T, Schalen im Schnitt aus st.onion.
 import { createGL, Prog } from '../gl/glutil';
 import { El, Look, StarState, StellarModel, blackbody, step, TSun } from './model';
+import { Activity, activity } from './activity';
 
 const FS = `#version 300 es
 precision highp float;
@@ -18,6 +19,9 @@ uniform int uShells;
 uniform vec3 uElCol[10];
 uniform vec4 uComp;        // Begleiter: xy Bildschirm, z Radius, w Temperatur (Farbe in uCompCol)
 uniform vec3 uCompCol;
+uniform vec4 uAct;         // Aktivität: x Protuberanzen, y Flares, z Chromosphäre, w Korona-Strahlen
+uniform vec4 uAct2;        // x Staubschalen im Wind, y Abplattung, z Gasscheibe (Be-Stern), w ausgebeulter Rand
+uniform vec4 uAct3;        // x Wolkenbänder (Brauner Zwerg), y Auswürfe (Sonnenstürme), z Klumpen im heißen Wind, w –
 
 float h31(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 vec3 h33(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -55,6 +59,20 @@ vec3 surface(vec3 n, float mu) {
   if (uSpots > 0.) {
     float s = smoothstep(.62, .72, fbm(n * 4. + 11. + t * .004)) * smoothstep(.75, .2, abs(n.y));
     c *= 1. - uSpots * s * .75;
+    // Fackeln: helle Gebiete um die Flecken, am Rand am deutlichsten
+    c *= 1. + uSpots * .35 * smoothstep(.5, .62, fbm(n * 4. + 11. + t * .004)) * (1. - s) * (1. - mu);
+  }
+  // Wolkenbänder (Brauner Zwerg): Streifen entlang der Breite, leicht verwirbelt
+  if (uAct3.x > 0.) c *= 1. + uAct3.x * (fbm(vec3(n.y * 7. + .5 * fbm(n * 3. + t * .03), n.x * .5, t * .01)) - .5);
+  // Schnelle Rotation: Pole heißer und heller als der Äquator (von-Zeipel-Verdunkelung)
+  c *= 1. + uAct2.y * 2.2 * (n.y * n.y - .35);
+  // Flares: kurze, grelle Ausbrüche über aktiven Gebieten (steiler Anstieg, langsames Abklingen)
+  if (uAct.y > 0.) for (int i = 0; i < 3; i++) {
+    float fi = float(i), per = 5. + 6. * h31(vec3(fi, 1., 4.));
+    float tt = uTime / per + fi * .37, cyc = floor(tt), ph = fract(tt);
+    vec3 d = h33(vec3(fi, cyc, 2.)) * 2. - 1.; d.y *= .5; d = normalize(d + 1e-3);
+    float on = step(1. - uAct.y, h31(vec3(fi, cyc, 8.)));
+    c += vec3(1., .95, .9) * on * smoothstep(0., .02, ph) * exp(-ph * 9.) * exp(-(1. - dot(n, d)) * 900.) * 5.;
   }
   // Randverdunkelung (heiße Sterne weniger stark)
   c *= 1. - uLimb * (1. - pow(max(mu, 0.), .55));
@@ -137,17 +155,59 @@ void main() {
   float hit = 0.;
   if (look < .5 || (look > 1.5 && look < 5.5) || look > 6.5) {
     float Rd = look > 3.5 && look < 4.5 ? max(R, .012) : R;
+    // Schnelle Rotation plattet den Stern ab (Drehachse senkrecht im Bild); danach wieder zurückgesetzt
+    vec2 pxKeep = px; float r2Keep = r2;
+    px.y *= 1. + uAct2.y; r2 = dot(px, px);
+    float ang = atan(px.y, px.x);
+    vec2 cs = vec2(cos(ang), sin(ang));
+    // Überriesen: Riesenzellen beulen den Rand aus (geringe Schwerkraft an der Oberfläche)
+    if (uAct2.w > 0.) Rd *= 1. + uAct2.w * (vnoise(vec3(cs * 1.7, uTime * .04)) + .5 * vnoise(vec3(cs * 4., uTime * .07 + 5.)) - .75);
     // Korona / Glut um den Stern (hell bleibt hell, auch wenn er klein ist)
     float rr = sqrt(r2);
+    float hgt = max(rr - Rd, 0.);
     if (look < 4.5 || look > 6.5) {
-      float gl = exp(-max(rr - Rd, 0.) / (Rd * .35 + .02)) * .35 + exp(-max(rr - Rd, 0.) / (Rd * 1.6 + .06)) * .12 * uCorona;
+      // Korona-Strahlen: Magnetfeld formt helle Strahlen und dunkle Lücken (koronale Löcher), langsam wandernd
+      float sk = .5, ray = .5;
+      if (uAct.w > 0. && rr > Rd && rr < Rd * 7.) {
+        sk = fbm(vec3(cs * 2.3, uTime * .012 + 4.));
+        ray = vnoise(vec3(cs * 13., uTime * .03));
+      }
+      float ext = Rd * (1.1 + uAct.w * 1.5 * sk * sk) + .06;
+      float gl = exp(-hgt / (Rd * .35 + .02)) * .35 + exp(-hgt / ext) * .085 * uCorona * (1. + uAct.w * (ray - .4) * .8);
       col += uCol * gl * (rr > Rd ? 1. : 0.);
+      // Chromosphäre: dünner rötlicher Saum (Wasserstoff-Leuchten) mit Spikulen
+      if (uAct.z > 0. && rr > Rd) col += vec3(1., .2, .25) * uAct.z * exp(-hgt / (Rd * .022 + .003)) * (.5 + .9 * vnoise(vec3(cs * 45., uTime * .5))) * .5;
     }
-    // Wind (kühle Riesen: rötlicher Staubschleier; heiße: bläulicher Hauch)
+    // Wind (kühle Riesen: rötlicher Staubschleier in Schalen; heiße: bläulicher, klumpiger Hauch)
     if (uWind > 0. && rr > Rd) {
-      float wv = fbm(vec3(px / Rd * 1.5 - normalize(px) * uTime * .05, 3.));
-      float w = uWind * Rd * Rd / (r2 + 1e-4) * (.4 + .9 * wv) * smoothstep(Rd * 6., Rd, rr);
-      col += mix(vec3(.9, .35, .15), vec3(.35, .55, 1.), uWindCol) * w * .25;
+      float wv = fbm(vec3(px / Rd * 1.5 - cs * uTime * .05, 3.));
+      wv = mix(wv, wv * wv * 2.2, uAct3.z);
+      float shells = 1. + uAct2.x * .7 * sin(rr / Rd * 8. - uTime * .5 + 3. * wv);
+      float w = uWind * Rd * Rd / (r2 + 1e-4) * (.4 + .9 * wv) * shells * smoothstep(Rd * 7., Rd, rr);
+      col += mix(vec3(.9, .35, .15), vec3(.35, .55, 1.), uWindCol) * w * .3;
+    }
+    // Protuberanzen und Auswürfe: Gasbögen entlang von Magnetfeldschleifen; manche reißen ab und fliegen davon
+    if (uAct.x > 0. && rr > Rd && rr < Rd * 3.2) {
+      vec3 pc = vec3(0);
+      for (int i = 0; i < 6; i++) {
+        float fi = float(i);
+        if (fi + .5 >= uAct.x * 6.) break;
+        float per = 14. + 9. * h31(vec3(fi, 3., 1.));
+        float tt = uTime / per + h31(vec3(fi, 7., 2.)), cyc = floor(tt), ph = fract(tt);
+        float a0 = 6.283 * h31(vec3(fi, cyc, 5.));
+        float da = atan(sin(ang - a0), cos(ang - a0));
+        float blow = step(1. - uAct3.y, h31(vec3(fi, cyc, 13.))) * smoothstep(.6, 1., ph);
+        float grow = smoothstep(0., .25, ph);
+        float wd = (.09 + .1 * h31(vec3(fi, cyc, 9.))) * (1. + 1.6 * blow);
+        float hh = (.04 + .09 * h31(vec3(fi, cyc, 17.))) * grow * (1. + 9. * blow) + 1e-3;
+        vec2 q = vec2(da / wd, (rr / Rd - 1.) / hh);
+        // unregelmäßig: der Bogen franst aus und ist nicht überall gleich hell
+        float fray = vnoise(vec3(q * 2.5, fi * 7. + cyc));
+        float d = abs(length(q) - 1. + (fray - .5) * .35);
+        float arc = exp(-d * d * mix(70., 9., blow)) * (.45 + 1.1 * fray) + .2 * exp(-dot(q, q) * 1.5) * (1. - blow);
+        pc += arc * grow * (1. - smoothstep(.85, 1., ph)) * (1. - .55 * blow);
+      }
+      col += mix(vec3(1., .26, .2), uCol, .3) * pc * .85;
     }
     if (r2 < Rd * Rd) {
       hit = 1.;
@@ -184,6 +244,14 @@ void main() {
       }
       if (look > 4.5 && look < 5.5) col = vec3(0);
     }
+    // Gasscheibe eines sehr schnell drehenden B-Sterns (Be-Stern): dünn, in der Äquatorebene, leuchtet im Wasserstoff-Rot
+    if (uAct2.z > 0.) {
+      vec2 dp = vec2(px.x, px.y * 6.);
+      float dr = length(dp);
+      float disk = smoothstep(Rd * 1.02, Rd * 1.3, dr) * smoothstep(Rd * 4.2, Rd * 1.6, dr) * (.5 + .5 * fbm(vec3(dp * 5., uTime * .05)));
+      if (px.y < 0. || hit < .5) col += vec3(1., .35, .45) * disk * uAct2.z * .6;
+    }
+    px = pxKeep; r2 = r2Keep; rr = sqrt(r2);
     // Schwarzes Loch: Photonenring + verzerrtes Licht
     if (look > 4.5 && look < 5.5) {
       float Rs = max(R, .03);
@@ -257,6 +325,9 @@ export class StarView {
   readonly gl: WebGL2RenderingContext;
   private p: Prog;
   yaw = 0.6; pitch = 0.22; cut = false; scale = 0.6; sunRing = true;
+  /** zuletzt gezeichnete Aktivität (für die Anzeige auf der Seite) */
+  act: Activity | null = null;
+  calm = document.documentElement.dataset.motion === 'reduced';
   constructor(readonly canvas: HTMLCanvasElement) {
     this.gl = createGL(canvas);
     this.p = new Prog(this.gl, FS);
@@ -293,16 +364,20 @@ export class StarView {
     const hot = step(7000, 11000, st.T);
     const isStar = look === 0 || look === 2;
     p.f('uCells', isStar && seg.look !== 'BrownDwarf' ? Math.max(cells, 6) : 0);
-    p.f('uContrast', isStar ? 0.38 * (1 - hot * 0.85) * (cells > 60 ? 0.7 : 1) : 0);
+    // Aktivität aus dem Zustand (activity.ts): Konvektion × Rotation → Magnetfeld → Flecken, Flares, Protuberanzen, Korona, Wind
+    const act = activity(model, st);
+    this.act = act;
+    // wenige Riesenzellen (Überriesen) zeichnen sich kräftiger ab als feine Sonnengranulation
+    p.f('uContrast', isStar ? 0.38 * (1 - hot * 0.85) * (cells > 60 ? 0.7 : cells < 25 ? 1.35 : 1) * (0.25 + 0.75 * act.conv) : 0);
     p.f('uLimb', look === 0 ? 0.55 - 0.3 * hot : look === 3 ? 0.2 : 0.4);
-    // Flecken: sonnenartige Sterne mit Konvektionshülle
-    p.f('uSpots', look === 0 ? step(3500, 4500, st.T) * (1 - step(6200, 7200, st.T)) * (st.R < 3 ? 0.6 : 0.2) : 0);
-    p.f('uCorona', look === 0 ? 1 - 0.6 * step(4500, 3200, st.T) : 0.4);
-    // Wind: kühle Riesen (Reimers) und heiße Massereiche/WR
-    const coolWind = step(4500, 3200, st.T) * step(30, 300, st.R);
-    const hotWind = step(15000, 40000, st.T) * step(1e4, 1e5, st.L);
-    p.f('uWind', isStar ? Math.min(1, coolWind * 0.8 + hotWind * 0.7 + (seg.look === 'Nebula' ? 0 : 0)) : 0);
-    p.f('uWindCol', hotWind > coolWind ? 1 : 0);
+    p.f('uSpots', look === 0 || look === 2 ? act.spots * 0.75 : 0);
+    p.f('uCorona', look === 0 ? 0.35 + 0.9 * act.corona : 0.4);
+    p.f('uWind', isStar ? act.windVis : 0);
+    p.f('uWindCol', act.hot);
+    const quiet = this.calm ? 0 : 1;      // „Bewegung reduziert“: keine Ausbrüche
+    p.f('uAct', isStar ? act.prom * quiet : 0, look === 0 || look === 2 || seg.look === 'BrownDwarf' ? act.flares * quiet : 0, look === 0 ? act.chromo : 0, look === 0 ? act.corona : 0);
+    p.f('uAct2', act.dust, look === 0 ? act.oblate : 0, look === 0 ? act.disk : 0, look === 0 ? act.bump : 0);
+    p.f('uAct3', act.bands, act.storms, act.hot && act.windKind !== 'none' ? 1 : 0, 0);
     p.f('uLook', look).f('uCut', this.cut && (look === 0 || look === 2 || look === 3) ? 1 : 0);
     p.f('uSun', this.sunRing && look !== 1 && look !== 7 ? dispRadius(1) : 0);
     // Drehung
