@@ -85,7 +85,7 @@ uniform vec3 uC1, uC2;
 uniform vec4 uAtmo;        // Farbe, Dicke (Körperradien)
 uniform vec4 uRing;        // innen, außen (Körperradien), Art, –
 uniform sampler2D uMap, uNight, uClouds, uRingTex;
-uniform int uSunBody; uniform float uRed;
+uniform int uSunBody; uniform float uRed; uniform vec3 uSunTint;
 
 float h31(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -150,7 +150,7 @@ void main() {
       float ndl = dot(n, uSun);
       if (uSunBody == 1) {
         float mu = max(dot(n, -d), 0.);
-        vec3 c = vec3(1., .93, .78) * (1. - .55 * (1. - pow(mu, .6)));
+        vec3 c = uSunTint * (1. - .55 * (1. - pow(mu, .6)));
         c *= .92 + .12 * fbm(s * 40. + uTime * .02);
         col = vec4(c * 1.9, 1.);
       } else {
@@ -352,7 +352,7 @@ export class SolarRender {
   /** Projizierter Radius in CSS-Pixeln. */
   pxRadius(cam: Camera, dist: number, R: number) { return R / Math.max(dist, R * 1.0001) / Math.tan(cam.fovY / 2) * (this.h / this.dpr) / 2; }
 
-  draw(cam: Camera, o: { jd: number; time: number; bodies: DrawBody[]; points: { pos: V; col: [number, number, number]; size: number }[]; lines: LineSet[]; dots: boolean; skyB: number; expo: number }) {
+  draw(cam: Camera, o: { jd: number; time: number; bodies: DrawBody[]; points: { pos: V; col: [number, number, number]; size: number }[]; lines: LineSet[]; dots: boolean; skyB: number; expo: number; sunTint?: [number, number, number] }) {
     const gl = this.gl;
     gl.viewport(0, 0, this.w, this.h);
     gl.disable(gl.DEPTH_TEST);
@@ -447,6 +447,7 @@ export class SolarRender {
       gl.uniform1f(bu('uRed'), d.occ.slice(0, 2).some(q => Math.abs(q.R - 6371) < 30) ? 1 : 0);
       gl.uniform1i(bu('uType'), b.surf); gl.uniform1i(bu('uVar'), b.variant); gl.uniform1f(bu('uSeed'), b.seed);
       gl.uniform1i(bu('uSunBody'), b.index === 0 ? 1 : 0);
+      gl.uniform3f(bu('uSunTint'), ...(o.sunTint ?? [1, 0.93, 0.78]));
       gl.uniform3f(bu('uC1'), ...b.col1); gl.uniform3f(bu('uC2'), ...b.col2);
       gl.uniform1f(bu('uExpo'), o.expo);
       gl.uniform4f(bu('uAtmo'), ...b.atmoCol, b.atmoH > 0 ? Math.min(0.25, b.atmoH / b.R) : 0);

@@ -16,6 +16,12 @@ const TOPICS: Record<string, Topic> = {
       'Size: the view is logarithmic, otherwise a supergiant and a white dwarf could never be seen at the same time. The dashed circle shows the Sun for comparison.'),
     L('„Was wäre wenn“: Metallizität, Rotation und ein Begleitstern ändern den ganzen Lebensweg – ein naher Begleiter kann die Hülle abziehen.',
       '"What if": metallicity, rotation and a companion change the entire life path – a close companion can strip the envelope.'),
+    L('Lebensreise: spielt das Leben des Sterns automatisch ab, jede Phase mit einer kurzen Erklärung (was innen passiert, was man außen sieht). Antippen der Bühne bricht ab.',
+      'Life journey: plays the star’s life automatically, each phase with a short explanation (what happens inside, what you see outside). Tap the stage to stop.'),
+    L('HR-Reiter: „Echte Sterne“ zeigt gemessene Sterne (Sonne, Sirius, Beteigeuze …) zum Vergleich mit der Modellspur, die nur eine Näherung ist. „Sternhaufen“ zeigt 300 gleich alte Sterne; mit dem Altersregler wandert der Abknickpunkt der Hauptreihe nach unten.',
+      'HR tab: “Real stars” shows measured stars (Sun, Sirius, Betelgeuse …) next to the model track, which is only an approximation. “Cluster” shows 300 stars of the same age; with the age slider the main-sequence turn-off moves down.'),
+    L('Ende-Reiter: „Was der Stern zurückgibt“ ist eine grobe Schätzung der ausgestoßenen Elemente. Der Lautsprecher-Knopf schaltet einen leisen Ton ein: tief für große, hoch für kompakte Sterne, Schwebung bei Pulsation, Schlag bei der Supernova.',
+      'End tab: “What the star gives back” is a rough estimate of the ejected elements. The speaker button turns on a quiet tone: low for large stars, high for compact ones, beating when pulsating, a thud at the supernova.'),
   ]],
   prime: () => [L('Primzahl-Benchmark', 'Prime benchmark'), [
     L('Primzahlen sind Zahlen, die nur durch 1 und sich selbst teilbar sind: 2, 3, 5, 7, 11, 13, …',

@@ -30,6 +30,57 @@ export class SolarScene {
   private trail: { jd: number; pts: V[] } | null = null;
   onPhase: (k: number) => void = () => {};
 
+  // ------------------------------------------------------------------ Zukunft der Sonne
+  /** Aktiv: Bahnen mit Faktor f aufgeweitet, Sonne mit Modellradius, verschluckte Körper (samt Monden) ausgeblendet. */
+  sunLife: { f: number; eaten: Set<number>; col: [number, number, number]; eatKey: string } | null = null;
+  /** Bewohnbare Zone (AE); null = kein Ring */
+  hz: { inAu: number; outAu: number } | null = null;
+  private sun0: { R: number } | null = null;
+  private roots: number[] | null = null;
+  private hzCache: { key: string; rings: V[][] } | null = null;
+  /** Himmelsmarkierung: Richtung (Ekliptik, Einheitsvektor) eines Sterns */
+  skyMark: V | null = null;
+  private rootOf(i: number) {
+    if (!this.roots) this.roots = BODIES.map(b => { let r = b.index; while (BODIES[r].parent > 0) r = BODIES[r].parent; return r; });
+    return this.roots[i];
+  }
+  /** Modus „Zukunft der Sonne“ setzen oder (null) beenden – stellt Radius der Sonne und alle Bahnen wieder her. */
+  setSunLife(st: { rKm: number; f: number; eatenNames: string[]; col: [number, number, number] } | null) {
+    const sun = BODIES[0];
+    if (!st) { if (this.sun0) { sun.R = this.sun0.R; this.sun0 = null; } this.sunLife = null; this.hz = null; return; }
+    if (!this.sun0) this.sun0 = { R: sun.R };
+    sun.R = st.rKm;
+    const key = st.eatenNames.join(',');
+    let eaten = this.sunLife?.eaten, eatKey = this.sunLife?.eatKey ?? '';
+    if (!eaten || key !== eatKey) {
+      eaten = new Set<number>(); eatKey = key;
+      for (const b of BODIES) if (b.index > 0 && b.kind !== 'Stream' && st.eatenNames.includes(BODIES[this.rootOf(b.index)].name)) eaten.add(b.index);
+    }
+    this.sunLife = { f: st.f, eaten, col: st.col, eatKey };
+  }
+  private expandOrbits() {
+    const f = this.sunLife!.f - 1; if (Math.abs(f) < 1e-9) return;
+    const orig = this.pos.slice();
+    for (let i = 1; i < BODIES.length; i++) {
+      if (BODIES[i].kind === 'Stream') continue;
+      const r = this.rootOf(i);
+      this.pos[i] = orig[i].add(orig[r].mul(f));
+    }
+  }
+  /** Ringe der bewohnbaren Zone in der Bahnebene (Ekliptik): fünf Kreise zwischen innen und außen. */
+  private hzRings(): V[][] {
+    const h = this.hz!, key = `${h.inAu.toFixed(4)}|${h.outAu.toFixed(4)}`;
+    if (this.hzCache?.key === key) return this.hzCache.rings;
+    const rings: V[][] = [];
+    for (let k = 0; k < 5; k++) {
+      const r = (h.inAu + (h.outAu - h.inAu) * k / 4) * AU, pts: V[] = [];
+      for (let j = 0; j <= 120; j++) { const a = j / 120 * 2 * Math.PI; pts.push(new V(Math.cos(a) * r, Math.sin(a) * r, 0)); }
+      rings.push(pts);
+    }
+    this.hzCache = { key, rings };
+    return rings;
+  }
+
   constructor(readonly r: SolarRender) {
     this.target = this.selected = idx('Erde');
     computeAll(this.jd, this.pos);
@@ -107,6 +158,7 @@ export class SolarScene {
     if (!this.paused) this.jd += this.rate * dtSec;
     this.jd = Math.min(2816787.5, Math.max(2305447.5, this.jd));     // 1600 … 3000 (Gültigkeit der Bahnen ohnehin begrenzt)
     computeAll(this.jd, this.pos);
+    if (this.sunLife) this.expandOrbits();
     if (this.mission && this.autopilot) {
       const k = this.mission.phaseAt(this.jd);
       if (k >= 0 && k !== this.missionPhase) this.applyPhase(k);
@@ -145,7 +197,7 @@ export class SolarScene {
     // Große Scheiben im Bild verdecken, was dahinter liegt (Beschriftungen, Leuchtpunkte)
     const blockers: { c: V; R: number; d: number }[] = [];
     for (const b of BODIES) {
-      if (!b.rendered || b.bound < 5) continue;
+      if (!b.rendered || b.bound < 5 || this.sunLife?.eaten.has(b.index)) continue;
       const q = this.pos[b.index].sub(cam.pos), dl = q.len;
       if (r.pxRadius(cam, dl, b.R) > 6) blockers.push({ c: q, R: b.R, d: dl });
     }
@@ -159,6 +211,7 @@ export class SolarScene {
       return false;
     };
     for (const b of BODIES) {
+      if (this.sunLife?.eaten.has(b.index)) continue;
       const p = this.pos[b.index], rel = p.sub(cam.pos), dist = rel.len;
       const pr0 = r.project(cam, p);
       const pr = pr0 && !hidden(rel, dist) ? pr0 : null;
@@ -178,10 +231,13 @@ export class SolarScene {
       }
       if (b.index === 0 && pr) {
         const sunPx = r.pxRadius(cam, dist, b.R);
-        points.push({ pos: p, col: sunPx > 25 ? [0.5, 0.36, 0.2] : [1, 0.78, 0.5], size: sunPx > 25 ? sunPx * 2.6 : Math.max(40, sunPx * 5) });
+        const sc = this.sunLife ? this.sunLife.col : ([1, 0.78, 0.5] as [number, number, number]);
+        points.push({ pos: p, col: sunPx > 25 ? [sc[0] * 0.5, sc[1] * 0.4, sc[2] * 0.3] : [sc[0], sc[1] * 0.85, sc[2] * 0.6], size: sunPx > 25 ? sunPx * 2.6 : Math.max(40, sunPx * 5) });
       }
       // Beschriftung
-      if (pr && this.showLabels && (isMajor || near || b.index === this.selected || (this.mission && b.index === this.mission.craft) || (minorOn && b.kind !== 'Moon'))) {
+      // Zukunft der Sonne: nur Sonne, Planeten und Zwergplaneten beschriften (Sonden, Ströme, Kleinkörper würden die Riesensonne zukleistern)
+      const lifeHide = !!this.sunLife && b.index !== 0 && b.kind !== 'Planet' && b.kind !== 'Dwarf';
+      if (pr && this.showLabels && !lifeHide && (isMajor || near || b.index === this.selected || (this.mission && b.index === this.mission.craft) || (minorOn && b.kind !== 'Moon'))) {
         if (pr[0] > -40 && pr[1] > -20 && pr[0] < r.w / r.dpr + 40 && pr[1] < r.h / r.dpr + 20)
           labels.push({ b, x: pr[0], y: pr[1] + Math.max(px, 4) + 6, major: isMajor || b.index === this.selected });
       }
@@ -193,7 +249,8 @@ export class SolarScene {
         const fade = near || b.index === this.selected ? 1 : Math.min(1, Math.max(0, Math.log10(this.dist / Math.max(orbR, 1)) + 3.3));
         if (path.length > 2 && fade > 0.02) {
           const parent = b.parent >= 0 ? this.pos[b.parent] : V.Zero;
-          const pts = path.map(q => q.add(parent));
+          const kf = this.sunLife && b.parent <= 0 ? this.sunLife.f : 1;
+          const pts = path.map(q => (kf === 1 ? q : q.mul(kf)).add(parent));
           const sel = b.index === this.selected;
           const col: [number, number, number, number] = sel ? [1, 0.82, 0.45, 0.85] : b.kind === 'Planet' ? [0.55, 0.7, 1, 0.32] : b.kind === 'Moon' ? [0.6, 0.75, 0.95, 0.28] : b.kind === 'Comet' ? [0.6, 0.95, 0.9, 0.3] : [0.75, 0.7, 0.62, 0.28];
           col[3] *= fade;
@@ -203,6 +260,13 @@ export class SolarScene {
     }
     // Missionsbahn (im Bezugssystem des „Trail“-Körpers)
     if (this.mission) lines.push(SolarRender.line(this.missionTrail(), cam.pos, [0.35, 0.95, 1, 0.9], true));
+    // Bewohnbare Zone (Ring) und Himmelsmarkierung – nur Linien, so billig wie die Bahnen
+    if (this.hz && this.hz.outAu > this.hz.inAu) this.hzRings().forEach((pts, k) => lines.push(SolarRender.line(pts, cam.pos, k === 0 || k === 4 ? [0.3, 0.95, 0.5, 0.75] : [0.3, 0.95, 0.5, 0.2])));
+    if (this.skyMark) {
+      const d = this.skyMark, D = 5e9, u = d.cross(V.UnitZ).len > 1e-6 ? d.cross(V.UnitZ).norm : new V(1, 0, 0), w = d.cross(u), ring: V[] = [];
+      for (let j = 0; j <= 48; j++) { const a = j / 48 * 2 * Math.PI, rr = Math.tan(0.035); ring.push(cam.pos.add(d.add(u.mul(Math.cos(a) * rr)).add(w.mul(Math.sin(a) * rr)).norm.mul(D))); }
+      lines.push(SolarRender.line(ring, cam.pos, [1, 0.82, 0.45, 0.95]));
+    }
     this.labels = labels; this.pickable = pickable;
     // Kleinkörper-Wolke
     if (this.showDots) this.updateDotCloud(now);

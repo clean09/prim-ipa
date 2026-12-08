@@ -8,12 +8,27 @@ import { sfx } from '../ui/fx';
 import { EL_COLORS, EL_NAMES, StarState, StellarModel, blackbody, fmtYears } from '../star/model';
 import { StarView } from '../star/render';
 import { scramble } from '../ui/motion';
+import { go, onHidden } from '../core/nav';
+import { takeStarPreset } from '../star/preset';
+import { drawHrGrid, hrX, hrY } from '../star/hrplot';
+import { drawRefStars, refState } from '../star/refstars';
+import { buildCluster } from '../star/clusterview';
+import { journeyDwell, journeyLine } from '../star/journey';
+import { Yields, yieldsOf } from '../star/yields';
+import { StarSound } from '../star/sound';
+import '../star/star-extra.css';
 
+const svgIcon = (d: string) => { const s = h('span', { style: { display: 'inline-grid', width: '22px', height: '22px', flex: 'none' } }); s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; return s; };
+const SPK = '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/>';
+const ICON_ON = () => svgIcon(SPK + '<path d="M15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/>');
+const ICON_OFF = () => svgIcon(SPK + '<path d="M16 9.5l5 5M21 9.5l-5 5"/>');
+const ICON_ROUTE = () => svgIcon('<path d="M5 19c4 0 3-7 7-7s3-7 7-7"/><circle cx="5" cy="19" r="1.6"/><circle cx="19" cy="5" r="1.6"/>');
 const MASSES = [0.05, 0.3, 1, 2, 5, 8, 15, 25, 40, 90, 200];
 const GROUP_COL = ['#6c7aa8', '#ffd25a', '#ff8a3d', '#ff4f6d', '#b07cff', '#58c7ff'];
 const GROUP_NAME = () => [L('Entstehung', 'Birth'), L('Hauptreihe', 'Main sequence'), L('Riese', 'Giant'), L('Spätes Brennen', 'Late burning'), L('Ende', 'End'), L('Überrest', 'Remnant')];
 type Tab = 'phase' | 'inside' | 'hr' | 'end';
 let lastTab: Tab = 'phase';
+let hrMode: 'trace' | 'cluster' = 'trace';
 
 const sci = (x: number, unit = '') => {
   if (!isFinite(x)) return '–';
@@ -27,10 +42,15 @@ const sci = (x: number, unit = '') => {
 
 export function mountStar(root: HTMLElement) {
   const saved = settings().star ?? { m: 1, z: 0.014, rot: 0, comp: 0, sep: 0, cut: false };
+  // Vorgabe von einer anderen Seite (z. B. „echter Stern“): gilt nur für dieses Öffnen und wird nicht gespeichert
+  const preset = takeStarPreset();
+  let presetOn = !!preset;
   let opts = { ...saved };
+  if (preset) { opts.m = preset.m; if (preset.z != null) opts.z = preset.z; }
   let model = new StellarModel(opts);
-  let prog = startProg(model);
-  let playing = true;
+  const presetProg = preset?.prog != null ? Math.min(1, Math.max(0, preset.prog)) : -1;
+  let prog = presetProg >= 0 ? presetProg : startProg(model);
+  let playing = presetProg < 0;
   let st: StarState = model.at(model.uFromProgress(prog));
 
   // ---------------------------------------------------------------- Bühne
@@ -42,12 +62,26 @@ export function mountStar(root: HTMLElement) {
     view && (view.cut = !view.cut); opts.cut = !!view?.cut; cutBtn.classList.toggle('on', opts.cut); persist(); sfx.tap();
   } }, icon('cut'));
   const setBtn = h('button', { class: 'sl-ib', 'aria-label': L('Was wäre wenn', 'What if'), onclick: () => openWhatIf() }, icon('settings'));
+  const presetEl = h('div', { class: 'sl-preset', style: { display: 'none' } });
+  const syncPreset = () => {
+    presetEl.innerHTML = '';
+    const on = presetOn && !!(preset?.name || preset?.note);
+    presetEl.style.display = on ? '' : 'none';
+    if (on) presetEl.append(h('b', null, preset?.name ?? ''), preset?.note ? h('span', null, preset.note) : '');
+  };
+  const soundBtn = h('button', { class: 'sl-ib', 'aria-label': L('Ton', 'Sound'), onclick: () => toggleSound() }, ICON_OFF());
   const stage = h('div', { class: 'sl-stage' }, canvas,
-    h('div', { class: 'sl-top' }, h('div', { style: { minWidth: '0' } }, phaseK, phaseN, ageEl), h('div', { class: 'sl-btns' }, cutBtn, setBtn)));
+    h('div', { class: 'sl-top' }, h('div', { style: { minWidth: '0' } }, presetEl, phaseK, phaseN, ageEl), h('div', { class: 'sl-btns' }, cutBtn, setBtn, soundBtn)));
+  // Lebensreise: Knopf unten links, während der Fahrt eine Erklärkarte (Antippen der Bühne bricht ab)
+  const jGo = h('button', { class: 'sl-jgo', onclick: () => startJourney() }, ICON_ROUTE(), L('Lebensreise', 'Life journey'));
+  const capK = h('small'), capT = h('span'), capH = h('em', null, L('Antippen zum Beenden', 'Tap to stop'));
+  const cap = h('div', { class: 'sl-cap', 'aria-live': 'polite', onclick: () => stopJourney() }, capK, capT, capH);
+  const hint = h('div', { class: 'sl-hint' });
+  stage.append(jGo, cap, hint);
   // Zeitleiste: Phasen als Abschnitte (Breite ∝ Gewicht), Farbe = Lebensabschnitt
   const bar = h('div', { class: 'sl-bar' });
   const thumb = h('div', { class: 'sl-thumb' });
-  const playBtn = h('button', { class: 'sl-play', 'aria-label': 'Play', onclick: () => { playing = !playing; if (playing && prog >= 0.999) prog = 0; syncPlay(); sfx.tap(); } });
+  const playBtn = h('button', { class: 'sl-play', 'aria-label': 'Play', onclick: () => { stopJourney(); playing = !playing; if (playing && prog >= 0.999) prog = 0; syncPlay(); sfx.tap(); } });
   const timeline = h('div', { class: 'sl-time' }, playBtn, h('div', { class: 'sl-track' }, bar, thumb));
   stage.append(timeline);
   const syncPlay = () => { playBtn.innerHTML = ''; playBtn.append(icon(playing ? 'pause' : 'play')); };
@@ -73,15 +107,17 @@ export function mountStar(root: HTMLElement) {
   };
 
   function setModel(o: Partial<typeof opts>) {
+    stopJourney();
+    if ('m' in o || 'z' in o) { presetOn = false; syncPreset(); }
     opts = { ...opts, ...o };
     model = new StellarModel(opts);
     prog = startProg(model);
     playing = true; syncPlay();
     persist();
-    renderMass(); buildBar(); lastSeg = -1; shownSeg = -1; hrCache = null;
+    renderMass(); buildBar(); lastSeg = -1; shownSeg = -1; hrCache = null; yCache = null;
     sfx.tap();
   }
-  function persist() { saveSettings({ star: opts }); }
+  function persist() { saveSettings({ star: presetOn ? { ...opts, m: saved.m, z: saved.z } : opts }); }
 
   function buildBar() {
     bar.innerHTML = '';
@@ -96,14 +132,14 @@ export function mountStar(root: HTMLElement) {
     const r = track.getBoundingClientRect();
     prog = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
   };
-  track.addEventListener('pointerdown', e => { dragging = true; playing = false; syncPlay(); track.setPointerCapture(e.pointerId); scrub(e); });
+  track.addEventListener('pointerdown', e => { stopJourney(); dragging = true; playing = false; syncPlay(); track.setPointerCapture(e.pointerId); scrub(e); });
   track.addEventListener('pointermove', e => { if (dragging) scrub(e); });
   track.addEventListener('pointerup', () => { dragging = false; });
   track.addEventListener('pointercancel', () => { dragging = false; });
 
   // Stern drehen (wischen)
   let px = -1, py = 0;
-  canvas.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { stopJourney(); px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (px < 0 || !view) return;
     view.yaw -= (e.clientX - px) * 0.008; view.pitch = Math.max(-1.3, Math.min(1.3, view.pitch + (e.clientY - py) * 0.008));
@@ -144,14 +180,8 @@ export function mountStar(root: HTMLElement) {
     tabT = now;
     const s = model.segs[st.seg];
     if (lastTab === 'hr') {
-      if (!hrCanvas || force || !tabBody.contains(hrCanvas)) {
-        tabBody.innerHTML = '';
-        hrCanvas = h('canvas', { class: 'vis', style: { height: '260px' } });
-        hrCanvas.addEventListener('pointerdown', e => hrTap(e));
-        tabBody.append(hrCanvas, h('p', { class: 'muted small' }, L('Hertzsprung-Russell-Diagramm: links heiß, rechts kühl, oben hell. Antippen springt zu diesem Zeitpunkt.',
-          'Hertzsprung–Russell diagram: hot on the left, cool on the right, bright at the top. Tap to jump to that moment.')));
-      }
-      drawHR();
+      if (force || !tabBody.querySelector('.sl-hrhead')) buildHr();
+      if (hrMode === 'trace') drawHR();
       lastSeg = st.seg;
       return;
     }
@@ -200,7 +230,8 @@ export function mountStar(root: HTMLElement) {
         h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px' } },
           h('span', { class: 'badge', style: { color: GROUP_COL[s.group], borderColor: GROUP_COL[s.group] } }, GROUP_NAME()[s.group]),
           h('span', { class: 'badge' }, `${L('Dauer', 'Duration')} ≈ ${fmtYears(s.years)}`)),
-        isEn() ? h('p', { class: 'muted small', style: { marginTop: '8px' } }, 'Phase descriptions are in German (as in the desktop version).') : '');
+        isEn() ? h('p', { class: 'muted small', style: { marginTop: '8px' } }, 'Phase descriptions are in German (as in the desktop version).') : '',
+        s.look === 'BlackHole' ? bhButton() : '');
     } else {
       tabBody.append(
         h('div', { class: 'hero', style: { '--tint': '#ff7a3d' } as any }, h('div', { class: 'lbl' }, L('Ende dieses Sterns', 'End of this star')),
@@ -211,14 +242,114 @@ export function mountStar(root: HTMLElement) {
           h('dt', null, L('Überrest', 'Remnant')), h('dd', null, model.remnant || '–'),
           model.snType ? h('dt', null, 'Supernova') : null, model.snType ? h('dd', null, `Typ ${model.snType}`) : null,
           h('dt', null, L('Phasen', 'Phases')), h('dd', null, String(model.segs.length))),
-        h('div', { class: 'sl-phases' }, model.segs.map((x, k) => h('button', { class: 'sl-ph' + (k === st.seg ? ' on' : ''), onclick: () => { prog = model.progressFromU(k + 0.02); playing = false; syncPlay(); } },
+        yieldsBlock(),
+        model.segs[model.segs.length - 1].look === 'BlackHole' ? bhButton() : '',
+        h('div', { class: 'sl-phases' }, model.segs.map((x, k) => h('button', { class: 'sl-ph' + (k === st.seg ? ' on' : ''), onclick: () => { stopJourney(); prog = model.progressFromU(k + 0.02); playing = false; syncPlay(); } },
           h('i', { style: { background: GROUP_COL[x.group] } }), h('span', null, x.name), h('small', null, fmtYears(x.years))))));
     }
   }
 
+  // ---------------------------------------------------------------- Elementbilanz + Sprung ins Schwarze Loch
+  let yCache: Yields | null = null;
+  function yieldsBlock() {
+    yCache ??= yieldsOf(model);
+    const y = yCache, max = Math.max(y.m0, 1e-9);
+    const fm = (v: number) => v >= 10 ? F(v, 1) : v >= 0.1 ? F(v, 2) : v >= 0.001 ? F(v, 3) : L('<0,001', '<0.001');
+    const rows: HTMLElement[] = [];
+    y.ej.forEach((v, i) => {
+      if (v < 0.0005) return;
+      rows.push(h('div', { class: 'sl-y' }, h('span', { style: { color: EL_COLORS[i] } }, EL_NAMES[i]),
+        h('span', { class: 'bar' }, h('i', { style: { width: `${Math.max(1.5, v / max * 100)}%`, background: EL_COLORS[i] } })), h('span', { class: 'v' }, `${fm(v)} M☉`)));
+    });
+    if (y.rem > 0) rows.push(h('div', { class: 'sl-y' }, h('span', { style: { color: 'var(--sub)' } }, L('Rest', 'Rem.')),
+      h('span', { class: 'bar' }, h('i', { style: { width: `${Math.max(1.5, y.rem / max * 100)}%`, background: '#8a8fa8' } })), h('span', { class: 'v' }, `${fm(y.rem)} M☉`)));
+    const how = y.method === 'none' ? L('Dieser Körper stößt praktisch nichts aus.', 'This object ejects practically nothing.')
+      : y.method === 'wind' ? L('Hülle als Wind und Planetarischer Nebel.', 'Envelope as wind and planetary nebula.')
+        : y.method === 'ia' ? L('Wind des Vorläufers plus der vollständig zerrissene Weiße Zwerg.', 'Wind of the progenitor plus the completely disrupted white dwarf.')
+          : y.method === 'pisn' ? L('Der ganze Stern wird ausgestoßen, viel davon als Eisen-Gruppe und Silizium.', 'The whole star is ejected, much of it iron-group elements and silicon.')
+            : L('Wind plus Supernova: Schalen von außen nach innen, der Überrest behält den Kern.', 'Wind plus supernova: shells outside in, the remnant keeps the core.');
+    return h('div', { style: { marginTop: '16px' } },
+      h('h3', { class: 'lbl', style: { margin: '0 0 4px' } }, L('Was der Stern zurückgibt', 'What the star gives back')),
+      h('div', { class: 'sl-yl' }, rows),
+      h('p', { class: 'muted small', style: { marginTop: '8px' } }, `${how} ` + L(
+        `Grobe Schätzung aus Anfangsmasse, Überrest und Schalenaufbau (bei Metallen etwa Faktor 2); ohne Elemente jenseits von Eisen. Summe: ${F(y.ej.reduce((a, b) => a + b, 0), 2)} + ${F(y.rem, 2)} = ${F(y.m0, 2)} M☉.`,
+        `Rough estimate from initial mass, remnant and shell structure (about a factor of 2 for metals); no elements beyond iron. Sum: ${F(y.ej.reduce((a, b) => a + b, 0), 2)} + ${F(y.rem, 2)} = ${F(y.m0, 2)} M☉.`)));
+  }
+  function bhButton() {
+    return h('button', { class: 'btn primary sl-bhgo', onclick: () => { stopJourney(); go('bh'); } }, icon('bh'), L('In die Singularität', 'Into the singularity'));
+  }
+
+  // ---------------------------------------------------------------- Lebensreise
+  let journey = false, jU = 0, jSeg = -1;
+  function startJourney() {
+    if (journey) return;
+    journey = true; jU = 0; jSeg = -1; playing = false; syncPlay();
+    jGo.style.display = 'none'; cap.classList.add('on');
+    sfx.start();
+  }
+  function stopJourney() {
+    if (!journey) return;
+    journey = false; jSeg = -1;
+    cap.classList.remove('on'); jGo.style.display = '';
+  }
+  function stepJourney(dt: number) {
+    const n = model.segs.length;
+    jU += dt / journeyDwell(model.segs[Math.min(n - 1, Math.floor(jU))]);
+    if (jU >= n) { jU = n - 1e-4; prog = model.progressFromU(jU); stopJourney(); return; }   // Ende: stehen bleiben
+    prog = model.progressFromU(jU);
+    const k = Math.floor(jU);
+    if (k !== jSeg) {
+      jSeg = k;
+      const s = model.segs[k];
+      capK.textContent = `${String(k + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')} · ${s.name}`;
+      capT.textContent = journeyLine(s);
+    }
+  }
+
+  // ---------------------------------------------------------------- Ton
+  const snd = new StarSound();
+  let hintT = 0;
+  function showHint(t: string) { hint.textContent = t; hint.classList.add('on'); clearTimeout(hintT); hintT = window.setTimeout(() => hint.classList.remove('on'), 2600); }
+  function toggleSound() {
+    if (snd.on) snd.dispose();
+    else if (!snd.enable()) showHint(settings().sound ? L('Ton lässt sich nicht starten.', 'Sound could not be started.') : L('Ton ist in den Einstellungen ausgeschaltet.', 'Sound is switched off in the settings.'));
+    syncSound(); sfx.tap();
+  }
+  let soundShown: boolean | null = null;
+  function syncSound() {
+    if (soundShown === snd.on) return;
+    soundShown = snd.on;
+    soundBtn.classList.toggle('on', snd.on); soundBtn.setAttribute('aria-pressed', String(snd.on));
+    soundBtn.innerHTML = ''; soundBtn.append(snd.on ? ICON_ON() : ICON_OFF());
+  }
+  const offHidden = onHidden(() => { snd.dispose(); syncSound(); });
+
   // ---------------------------------------------------------------- HR-Diagramm
-  const hrX = (T: number, w: number) => ((Math.log10(50000) - Math.log10(Math.max(T, 1500))) / (Math.log10(50000) - Math.log10(1500))) * (w - 40) + 30;
-  const hrY = (Lx: number, hh: number) => hh - 22 - ((Math.log10(Math.max(Lx, 1e-5)) + 5) / 12) * (hh - 34);
+  let clusterV: ReturnType<typeof buildCluster> | null = null;
+  function buildHr() {
+    clusterV?.dispose(); clusterV = null;
+    tabBody.innerHTML = '';
+    const modeSeg = seg<'trace' | 'cluster'>([['trace', L('Dieser Stern', 'This star')], ['cluster', L('Sternhaufen', 'Cluster')]], hrMode, v => { hrMode = v; sfx.tap(); buildHr(); });
+    const refChip = h('button', { class: 'chip' + (refState.on ? ' on' : ''), 'aria-pressed': String(refState.on), onclick: () => {
+      refState.on = !refState.on; refChip.classList.toggle('on', refState.on); refChip.setAttribute('aria-pressed', String(refState.on)); sfx.tap();
+      if (hrMode === 'trace') drawHR(); else clusterV?.redraw();
+    } }, L('Echte Sterne', 'Real stars'));
+    tabBody.append(h('div', { class: 'sl-hrhead' }, modeSeg.el, refChip));
+    if (hrMode === 'cluster') {
+      clusterV = buildCluster();
+      tabBody.append(clusterV.el);
+    } else {
+      hrCanvas = h('canvas', { class: 'vis', style: { height: '260px' } });
+      hrCanvas.addEventListener('pointerdown', e => hrTap(e));
+      tabBody.append(hrCanvas, h('p', { class: 'muted small' }, L('Hertzsprung-Russell-Diagramm: links heiß, rechts kühl, oben hell. Antippen springt zu diesem Zeitpunkt.',
+        'Hertzsprung–Russell diagram: hot on the left, cool on the right, bright at the top. Tap to jump to that moment.')));
+    }
+    tabBody.append(h('p', { class: 'muted small' }, refState.on
+      ? L('Ehrlich gesagt: Die farbige Spur ist eine Näherung des Modells. Die Rauten sind gemessene Sterne (Literaturwerte, grob gerundet).',
+        'To be clear: the coloured track is the model’s approximation. The diamonds are measured stars (literature values, roughly rounded).')
+      : L('Ehrlich gesagt: Die Darstellung kommt aus einem vereinfachten Modell. Mit „Echte Sterne“ siehst du gemessene Sterne zum Vergleich.',
+        'To be clear: this view comes from a simplified model. “Real stars” shows measured stars for comparison.')));
+  }
   function hrPoints() {
     if (hrCache) return hrCache.pts;
     const pts: [number, number, number][] = [];
@@ -237,14 +368,8 @@ export function mountStar(root: HTMLElement) {
   function drawHR() {
     if (!hrCanvas) return;
     const [g, w, hh] = fitCanvas(hrCanvas);
-    g.clearRect(0, 0, w, hh);
-    g.strokeStyle = 'rgba(255,255,255,.07)'; g.fillStyle = 'rgba(255,255,255,.4)'; g.font = '10px ui-monospace, monospace';
-    for (const T of [40000, 20000, 10000, 6000, 4000, 2500]) { const x = hrX(T, w); g.beginPath(); g.moveTo(x, 8); g.lineTo(x, hh - 22); g.stroke(); g.fillText(`${T / 1000}k`, x - 8, hh - 8); }
-    for (let e = -4; e <= 6; e += 2) { const y = hrY(10 ** e, hh); g.beginPath(); g.moveTo(30, y); g.lineTo(w, y); g.stroke(); g.fillText(`10${e}`.replace('10-', '10⁻').replace(/\d$/, d => d), 2, y + 3); }
-    // Hauptreihe (Referenz)
-    g.strokeStyle = 'rgba(255,255,255,.18)'; g.setLineDash([3, 4]); g.beginPath();
-    for (let m = 0.1; m <= 100; m *= 1.15) { const Lx = m < 0.43 ? 0.034 * (m / 0.43) ** 3 : m < 2 ? m ** 4 : m < 20 ? 1.4 * m ** 3.5 : 1.4 * 20 ** 3.5 * (m / 20) ** 2; const R = m < 1 ? m ** 0.8 : m ** 0.57; const T = 5772 * (Lx / (R * R)) ** 0.25; const x = hrX(T, w), y = hrY(Lx, hh); m === 0.1 ? g.moveTo(x, y) : g.lineTo(x, y); }
-    g.stroke(); g.setLineDash([]);
+    drawHrGrid(g, w, hh);
+    drawRefStars(g, w, hh);
     const pts = hrPoints();
     g.lineWidth = 2;
     for (let i = 1; i < pts.length; i++) {
@@ -262,7 +387,8 @@ export function mountStar(root: HTMLElement) {
       g.fillStyle = gr; g.fillRect(x - 16, y - 16, 32, 32);
       g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill();
     }
-    // Sonne heute
+    // Sonne heute (bei „Echte Sterne“ übernimmt die Raute)
+    if (refState.on) return;
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(hrX(5772, w), hrY(1, hh), 4, 0, 7); g.stroke();
     g.fillStyle = 'rgba(255,255,255,.5)'; g.fillText('☉', hrX(5772, w) + 6, hrY(1, hh) - 5);
   }
@@ -271,7 +397,7 @@ export function mountStar(root: HTMLElement) {
     const r = hrCanvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     let best = 1e9, bu = 0;
     for (const [T, Lx, u] of hrPoints()) { const d = (hrX(T, r.width) - x) ** 2 + (hrY(Lx, r.height) - y) ** 2; if (d < best) { best = d; bu = u; } }
-    prog = model.progressFromU(bu); playing = false; syncPlay();
+    stopJourney(); prog = model.progressFromU(bu); playing = false; syncPlay();
   }
 
   // ---------------------------------------------------------------- Was wäre wenn
@@ -301,7 +427,8 @@ export function mountStar(root: HTMLElement) {
     if (!alive) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (playing && !dragging) {
+    if (journey) stepJourney(dt);
+    else if (playing && !dragging) {
       // ganzes Leben ≈ 60 s, kurze Ereignisse etwas langsamer
       const ev = model.segs[st.seg]?.event ? 0.4 : 1;
       prog += dt / 60 * ev;
@@ -315,8 +442,11 @@ export function mountStar(root: HTMLElement) {
       phaseK.textContent = `${String(st.seg + 1).padStart(2, '0')} / ${String(model.segs.length).padStart(2, '0')} — ${GROUP_NAME()[s.group]}`;
       scramble(phaseN, s.name, 380);
       bar.querySelectorAll('i').forEach((e, k) => e.classList.toggle('on', k === st.seg));
-      if (s.event) sfx.module();
+      if (s.event && !snd.on) sfx.module();
+      if (s.look === 'Supernova' && (playing || journey)) snd.thud();
     }
+    if (snd.on) { const lk = model.segs[st.seg].look; snd.update(st.R, st.pulse, lk === 'BlackHole' || lk === 'Nothing'); }
+    syncSound();
     ageEl.textContent = `${L('Alter', 'Age')} ${fmtYears(st.age)}`;
     thumb.style.left = `${prog * 100}%`;
     updTiles();
@@ -325,14 +455,14 @@ export function mountStar(root: HTMLElement) {
     requestAnimationFrame(loop);
   };
 
-  renderMass(); buildBar(); renderTab(true);
+  renderMass(); buildBar(); syncPreset(); renderTab(true);
   requestAnimationFrame(loop);
   // nur zum Prüfen im Entwicklungsserver: Zeitpunkt/Masse setzen
   if (import.meta.env.DEV) (window as any).__star = {
     at: (p: number) => { prog = p; playing = false; syncPlay(); }, seg: (k: number, f = 0.5) => { prog = model.progressFromU(k + f); playing = false; syncPlay(); },
     model: (o: any) => setModel(o), segs: () => model.segs.map(x => x.name), cut: (on: boolean) => { if (view) view.cut = on; },
   };
-  return () => { alive = false; view?.dispose(); };
+  return () => { alive = false; clearTimeout(hintT); offHidden(); snd.dispose(); clusterV?.dispose(); view?.dispose(); };
 }
 
 /** Start auf der Hauptreihe (das Bild, das man zuerst erwartet). */
