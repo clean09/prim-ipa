@@ -262,6 +262,21 @@ export class StellarModel {
     return (acc + this.segs[k].weight * (u - k)) / this.totalWeight;
   }
 
+  /** Zustand zu einem Alter in Jahren (ab Beginn der Wolke; nach dem letzten Abschnitt bleibt der Stern im Endzustand). */
+  atAge(years: number): StarState {
+    const n = this.segs.length;
+    let k = n - 1;
+    for (let i = 0; i < n; i++) if (years < this.segs[i].t0 + this.segs[i].years) { k = i; break; }
+    const s = this.segs[k];
+    return this.at(k + clamp((years - s.t0) / Math.max(s.years, 1e-30), 0, 1));
+  }
+
+  /** Beginn der Hauptreihe (Alter Null der Sternhaufen) und ihre Dauer in Jahren; Dauer 0, wenn es keine gibt. */
+  get mainSequence() {
+    const s = this.segs.find(x => x.group === 1 && x.look === 'Star');
+    return s ? { t0: s.t0, years: s.years } : { t0: 0, years: 0 };
+  }
+
   // -------------------------------------------------------------------------------------------- Aufbau
   private metals(b: number[], scale = 1) { const r = b.slice(); for (let i = 2; i < 10; i++) r[i] = this.init[i] * scale; return r; }
 

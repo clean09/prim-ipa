@@ -53,4 +53,22 @@
 .sol-formula { margin: 6px 0; padding: 8px 10px; border-radius: 6px; background: var(--card2); font: 500 14px "Cambria Math", "STIX Two Math", Georgia, serif; }
 .sol-mval { white-space: pre-line; font: 500 12.5px var(--font-m); color: var(--accent); line-height: 1.5; }
 .sol-mcard p { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--sub); }
+/* Zukunft der Sonne + bekannte Sterne */
+.sol-sun { position: absolute; left: 0; right: 0; bottom: 0; display: none; align-items: center; gap: 12px; padding: 12px 14px 14px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
+.sol-stage.sun-on .sol-sun { display: flex; }
+.sol-stage.sun-on .sol-time { display: none; }
+.sol-sun .sl-play { width: 46px; height: 46px; }
+.sol-sun input[type=range] { height: 44px; margin: 0; touch-action: pan-y; }
+.sol-lb.xl { position: relative; }
+.sol-lb.xl::after { content: ""; position: absolute; inset: -7px -2px; }
+.sol-mk { min-height: 44px; }
+.sol-big { min-height: 44px; }
+.sol-labels span.st { color: #ffd68c; }
+.sol-labels span.st.sel { color: var(--accent); font-weight: 700; }
+.sol-star { display: flex; flex-direction: column; gap: 3px; min-height: 56px; padding: 10px 12px; border-radius: var(--rad); border: 1px solid var(--stroke); background: var(--card); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.sol-star b { font-size: 15px; }
+.sol-star small { font: 500 11.5px var(--font-m); color: var(--sub); }
+.sol-star.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.sol-star.on b { color: var(--accent); }
+.sol-scard { padding: 2px 4px 8px; display: flex; flex-direction: column; gap: 8px; }
 @media (min-width: 820px) and (orientation: landscape) { .sol-stage { flex: 1 1 62%; } }

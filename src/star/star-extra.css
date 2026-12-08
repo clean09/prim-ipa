@@ -1,0 +1,38 @@
+/* Sternenleben: Ergänzungen (Lebensreise, Ton, Sternhaufen, Elementbilanz) */
+.sl-btns .sl-ib { width: 44px; height: 44px; }
+.sl-ib svg { width: 22px; height: 22px; }
+.sl-preset { font: 600 11px var(--font-m); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
+.sl-preset b { color: #fff; font-weight: 700; }
+.sl-preset span { display: block; opacity: .7; text-transform: none; letter-spacing: 0; font-weight: 500; margin-top: 2px; }
+.sl-jgo { position: absolute; left: 14px; bottom: 66px; min-height: 44px; padding: 0 16px 0 12px; border-radius: var(--rad-btn); border: 1px solid rgba(255,255,255,.25);
+  background: rgba(10,10,16,.55); color: #fff; font: 600 13px var(--font); display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.sl-jgo svg { width: 20px; height: 20px; }
+.sl-cap { position: absolute; left: 14px; right: 14px; bottom: 66px; padding: 12px 14px; border-radius: var(--rad); border: 1px solid rgba(255,255,255,.18);
+  background: rgba(8,8,14,.62); color: #fff; font-size: 13.5px; line-height: 1.45; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; pointer-events: none; }
+.sl-cap.on { opacity: 1; transform: none; pointer-events: auto; }
+.sl-cap small { display: block; font: 600 10px var(--font-m); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.sl-cap em { display: block; margin-top: 6px; font: 500 11px var(--font-m); font-style: normal; opacity: .6; }
+.sl-hint { position: absolute; left: 50%; bottom: 124px; max-width: 80%; padding: 8px 12px; border-radius: var(--rad-btn); background: rgba(8,8,14,.8); color: #fff; font-size: 12.5px;
+  transform: translate(-50%, 6px); opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; text-align: center; }
+.sl-hint.on { opacity: 1; transform: translate(-50%, 0); }
+.sl-hrhead { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.sl-hrhead .seg { flex: 1 1 200px; }
+.sl-hrhead .chip { min-height: 44px; }
+.sl-cl { display: flex; flex-direction: column; gap: 10px; }
+.sl-cl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.sl-cl-age { font: var(--d-style) var(--d-weight) 24px/1.1 var(--font-d); letter-spacing: var(--d-track); }
+.sl-cl-turn { font: 600 12.5px var(--font-m); color: var(--accent); }
+.sl-cl-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sl-cl-counts .badge { display: inline-flex; align-items: center; gap: 6px; }
+.sl-cl-counts b { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.sl-range { min-height: 44px; margin: 0; }
+.sl-cl-ends { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: -8px; }
+.sl-yl { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
+.sl-y { display: grid; grid-template-columns: 34px 1fr 74px; gap: 8px; align-items: center; font: 500 12.5px var(--font-m); }
+.sl-y .bar { height: 10px; border-radius: 3px; background: var(--card2); overflow: hidden; }
+.sl-y .bar i { display: block; height: 100%; border-radius: 3px; }
+.sl-y .v { text-align: right; color: var(--sub); }
+.sl-bhgo { width: 100%; margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .sl-cap, .sl-hint { transition: none; } }
