@@ -2,7 +2,7 @@
 
 A science playground for the phone: watch a star live and die, fly through the solar system, bend light around a black hole, and benchmark your device with prime numbers. Built with TypeScript, WebGL2 and Capacitor, in German and English.
 
-![Eight star types rendered by the star-life page, from a red dwarf to a Wolf-Rayet star](docs/star-activity.jpg)
+![Eight stars rendered by the star-life page, including a young Sun, a red dwarf, a red giant and a protostar](docs/star-activity.jpg)
 
 ## What is inside
 
@@ -45,6 +45,6 @@ Third-party content in `public/` keeps its own licence and is **not** covered by
 | Star catalogue (`public/solar/tex/bsc5.bin`) | Yale Bright Star Catalogue, 5th ed. | public data |
 | Sky backgrounds (`public/sf/img/sky_*`) | NASA photographs, recoloured | public domain (NASA media guidelines) |
 | Textures (`public/sf/img`) | Poly Haven | CC0 |
-| Music and sound effects (`public/sf/music`, `public/sf/sfx`) | CC0 sources | CC0 |
+| Music and sound effects (`public/sf/music`, `public/sf/sfx`) | recorded as CC0 when added; per-file sources not documented yet | please check before reuse |
 
 Orbit data: JPL. Pole orientations: IAU. Build tooling in `android/` (Gradle wrapper) is Apache-2.0.
