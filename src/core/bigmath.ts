@@ -93,17 +93,23 @@ export function parseExpr(text: string): bigint {
     return v;
   };
   const prod = (): bigint => {
-    let v = pow();
-    while (i < s.length && s[i] === '*') { i++; v *= pow(); }
+    let v = factor();
+    while (i < s.length && s[i] === '*') { i++; v *= factor(); }
     return v;
+  };
+  // Das Vorzeichen steht über der Potenz: -2^2 = -(2^2), aber (-2)^2 = 4.
+  const factor = (): bigint => {
+    if (s[i] === '-') { i++; return -factor(); }
+    return pow();
   };
   const pow = (): bigint => {
     const b = atom();
     if (i < s.length && s[i] === '^') {
       i++;
-      const e = pow();
+      const e = factor();
+      if (e < 0n) err('negativer Exponent|negative exponent');
       const ab = b < 0n ? -b : b;
-      if (e < 0n || e > 10_000_000n || (ab > 1n && Number(e) * bitLength(ab) > 20_000_000))
+      if (e > 10_000_000n || (ab > 1n && Number(e) * bitLength(ab) > 20_000_000))
         err('Zahl zu groß|number too large');
       return b ** e;
     }
@@ -116,7 +122,6 @@ export function parseExpr(text: string): bigint {
       if (s[i++] !== ')') err('„)“ fehlt|missing ")"');
       return v;
     }
-    if (s[i] === '-') { i++; return -atom(); }
     const st = i;
     while (i < s.length && s[i] >= '0' && s[i] <= '9') i++;
     if (st === i) err(i < s.length ? `unerwartetes Zeichen „${s[i]}“|unexpected character "${s[i]}"` : 'Zahl erwartet|number expected');
