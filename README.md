@@ -33,6 +33,10 @@ npm run android  # build and sync the Android project
 
 The worldwide leaderboard is optional. To use it, deploy the Cloudflare Worker in `server/` (see `server/ANLEITUNG.md`) and copy `.env.example` to `.env`. Never commit `.env` or signing keys.
 
+## Contribute
+
+New here? Pick a [good first issue](https://github.com/clean09/prim-ipa/labels/good%20first%20issue) or a [help wanted](https://github.com/clean09/prim-ipa/labels/help%20wanted) task and read [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licence
 
 The source code is released under the [MIT Licence](LICENSE).
