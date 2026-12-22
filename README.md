@@ -45,6 +45,6 @@ Third-party content in `public/` keeps its own licence and is **not** covered by
 | Star catalogue (`public/solar/tex/bsc5.bin`) | Yale Bright Star Catalogue, 5th ed. | public data |
 | Sky backgrounds (`public/sf/img/sky_*`) | NASA photographs, recoloured | public domain (NASA media guidelines) |
 | Textures (`public/sf/img`) | Poly Haven | CC0 |
-| Music and sound effects (`public/sf/music`, `public/sf/sfx`) | recorded as CC0 when added; per-file sources not documented yet | please check before reuse |
+| Music and sound effects (`public/sf/music`, `public/sf/sfx`) | OpenGameArt.org, per-file list in [CREDITS.md](CREDITS.md) | CC0 |
 
 Orbit data: JPL. Pole orientations: IAU. Build tooling in `android/` (Gradle wrapper) is Apache-2.0.
