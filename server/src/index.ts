@@ -69,14 +69,24 @@ export default {
         if (body.length > 2000) return json({ error: 'too large' }, 413);
         const sig = req.headers.get('X-Signature') ?? '';
         if (!env.APP_KEY || sig !== (await hmacHex(env.APP_KEY, body))) return json({ error: 'bad signature' }, 401);
-        const r = JSON.parse(body);
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(body);
+        } catch {
+          return json({ error: 'bad request' }, 400);
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return json({ error: 'bad request' }, 400);
+        const r = parsed as Record<string, unknown>;
         const kind = String(r.kind);
         const lim = LIMITS[kind];
         const score = Number(r.score);
         if (!lim || !(score >= lim[0] && score <= lim[1])) return json({ error: 'implausible' }, 422);
         const model = clean(r.model), soc = clean(r.soc), platform = clean(r.platform, 10), version = clean(r.version, 10);
         if (!model || !/^[0-9a-f-]{20,40}$/i.test(String(r.install ?? ''))) return json({ error: 'bad request' }, 400);
-        if (Math.abs(Date.now() / 1000 - Number(r.ts)) > 3600 * 24 * 3) return json({ error: 'stale' }, 422);
+        const ts = typeof r.ts === 'string' || typeof r.ts === 'number' ? Number(r.ts) : NaN;
+        if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 3600 * 24 * 3) {
+          return json({ error: 'stale' }, 422);
+        }
         const install = await sha256(String(r.install));
         const now = Math.floor(Date.now() / 1000);
         const recent = await env.DB.prepare('SELECT COUNT(*) AS c FROM results WHERE install = ? AND created > ?').bind(install, now - 86400).first<{ c: number }>();
@@ -112,7 +122,8 @@ export default {
 
       return json({ error: 'not found' }, 404);
     } catch (e) {
-      return json({ error: 'server error', detail: String(e).slice(0, 200) }, 500);
+      console.error(e);
+      return json({ error: 'server error' }, 500);
     }
   },
 };
