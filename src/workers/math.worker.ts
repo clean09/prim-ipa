@@ -64,7 +64,7 @@ function checkNumber(text: string, id: number) {
   const t0 = performance.now();
   const [prime, det] = millerRabin(n, 16, cancel);
   const s = (n < 0n ? -n : n).toString();
-  return { kind: 'mr', digits: s.length, prime, det, head: s.length <= 40 ? s : s.slice(0, 30), tail: s.length > 40 ? s.slice(-10) : '', seconds: (performance.now() - t0) / 1000 };
+  return { kind: 'mr', digits: s.length, prime, det, head: (n < 0n ? '-' : '') + (s.length <= 40 ? s : s.slice(0, 30)), tail: s.length > 40 ? s.slice(-10) : '', seconds: (performance.now() - t0) / 1000 };
 }
 
 // ------------------------------------------------------------------------------------------ Fibonacci-Primzahlen
