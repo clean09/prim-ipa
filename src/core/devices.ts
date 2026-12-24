@@ -130,14 +130,14 @@ const IPHONES: Record<string, [string, string]> = {
 
 // Samsung-Modellnummern → Verkaufsname
 const SAMSUNG: [RegExp, string][] = [
-  [/SM-S93[18]/, 'Galaxy S25'], [/SM-S936/, 'Galaxy S25+'], [/SM-S938/, 'Galaxy S25 Ultra'],
+  [/SM-S931/, 'Galaxy S25'], [/SM-S936/, 'Galaxy S25+'], [/SM-S938/, 'Galaxy S25 Ultra'],
   [/SM-S921/, 'Galaxy S24'], [/SM-S926/, 'Galaxy S24+'], [/SM-S928/, 'Galaxy S24 Ultra'], [/SM-S721/, 'Galaxy S24 FE'],
   [/SM-S911/, 'Galaxy S23'], [/SM-S916/, 'Galaxy S23+'], [/SM-S918/, 'Galaxy S23 Ultra'], [/SM-S711/, 'Galaxy S23 FE'],
   [/SM-S901/, 'Galaxy S22'], [/SM-S906/, 'Galaxy S22+'], [/SM-S908/, 'Galaxy S22 Ultra'],
   [/SM-F956/, 'Galaxy Z Fold6'], [/SM-F741/, 'Galaxy Z Flip6'], [/SM-F946/, 'Galaxy Z Fold5'], [/SM-F731/, 'Galaxy Z Flip5'],
   [/SM-A556/, 'Galaxy A55'], [/SM-A546/, 'Galaxy A54'], [/SM-A356/, 'Galaxy A35'], [/SM-A346/, 'Galaxy A34'],
   [/SM-G78[01]/, 'Galaxy S20 FE'], [/SM-G98[01]/, 'Galaxy S20'], [/SM-G98[56]/, 'Galaxy S20+'], [/SM-G988/, 'Galaxy S20 Ultra'],
-  [/SM-G99[01]/, 'Galaxy S21 FE'], [/SM-G991/, 'Galaxy S21'], [/SM-G996/, 'Galaxy S21+'], [/SM-G998/, 'Galaxy S21 Ultra'],
+  [/SM-G990/, 'Galaxy S21 FE'], [/SM-G991/, 'Galaxy S21'], [/SM-G996/, 'Galaxy S21+'], [/SM-G998/, 'Galaxy S21 Ultra'],
   [/SM-N98[01]/, 'Galaxy Note20'], [/SM-N98[56]/, 'Galaxy Note20 Ultra'], [/SM-N97/, 'Galaxy Note10'],
   [/SM-A52[05]/, 'Galaxy A52'], [/SM-A528/, 'Galaxy A52s'], [/SM-A536/, 'Galaxy A53'], [/SM-A72/, 'Galaxy A72'], [/SM-A51/, 'Galaxy A51'], [/SM-A71/, 'Galaxy A71'],
   [/SM-A256/, 'Galaxy A25'], [/SM-A155|SM-A156/, 'Galaxy A15'], [/SM-X\d/, 'Galaxy Tab'],
