@@ -1,6 +1,8 @@
 // Sternentwicklung – Port von PrimSieb/StarLife/StellarModel.cs (Desktop). Innen steuert Außen: R, T, L werden aus
 // dem Lebensweg im HR-Diagramm abgeleitet, Farbe/Oberfläche daraus in render.ts.
 
+import { F, L, N } from '../core/i18n';
+
 export enum El { H, He, C, N, O, Ne, Mg, Si, S, Fe }
 export type Look = 'Cloud' | 'Proto' | 'Star' | 'Flash' | 'Nebula' | 'WhiteDwarf' | 'BrownDwarf' | 'Supernova'
   | 'NeutronStar' | 'Magnetar' | 'BlackHole' | 'Nothing' | 'Collapse';
@@ -120,20 +122,20 @@ export function blendOnion(from: Shell[], to: Shell[], t: number): Shell[] {
 }
 
 // ---------------------------------------------------------------------------------------------- Zahlen im Text
-const g = (x: number, d = 2) => x.toLocaleString('de-DE', { maximumFractionDigits: d, useGrouping: false });
+const g = (x: number, d = 2) => x.toLocaleString(L('de-DE', 'en-US'), { maximumFractionDigits: d, useGrouping: false });
 const g0 = (x: number) => g(x, 0);
 
 export const TSun = 5772, RSunKm = 695_700;
 
 export function fmtYears(y: number) {
-  if (y >= 1e9) return `${g(y / 1e9)} Mrd. Jahre`;
-  if (y >= 1e6) return `${g(y / 1e6)} Mio. Jahre`;
-  if (y >= 1e4) return `${g0(y / 1e3)} 000 Jahre`;
-  if (y >= 2) return `${g0(y)} Jahre`;
-  if (y >= 2 / 365) return `${g0(y * 365)} Tage`;
-  if (y >= 2 / 8760) return `${g0(y * 8760)} Stunden`;
-  if (y >= 2 / 525600) return `${g0(y * 525600)} Minuten`;
-  return `${g(y * 3.156e7, 3)} Sekunden`;
+  if (y >= 1e9) return `${g(y / 1e9)} ${L('Mrd. Jahre', 'billion years')}`;
+  if (y >= 1e6) return `${g(y / 1e6)} ${L('Mio. Jahre', 'million years')}`;
+  if (y >= 1e4) return L(`${g0(y / 1e3)} 000 Jahre`, `${N(Math.round(y / 1e3) * 1000)} years`);
+  if (y >= 2) return `${g0(y)} ${L('Jahre', 'years')}`;
+  if (y >= 2 / 365) return `${g0(y * 365)} ${L('Tage', 'days')}`;
+  if (y >= 2 / 8760) return `${g0(y * 8760)} ${L('Stunden', 'hours')}`;
+  if (y >= 2 / 525600) return `${g0(y * 525600)} ${L('Minuten', 'minutes')}`;
+  return `${g(y * 3.156e7, 3)} ${L('Sekunden', 'seconds')}`;
 }
 
 export const LZams = (m: number, z: number) => {
@@ -305,9 +307,12 @@ export class StellarModel {
     const cloud = this.add('Molekülwolke', 5e5 * m ** -0.15, 'Cloud', 0, [0, L0 * 0.01, 20], [1, L0 * 0.05, 40]);
     cloud.m0 = m * 1.6; cloud.m1 = m * 1.2; cloud.tc0 = 10; cloud.tc1 = 3e3; cloud.rho0 = 1e-20; cloud.rho1 = 1e-10;
     cloud.core0 = I.slice(); cloud.core1 = I.slice();
-    cloud.text = 'Eine kalte (10 K), dichte Wolke aus Wasserstoff, Helium und Staub zieht sich unter ihrer eigenen Schwerkraft zusammen – ' +
-      'oft angestoßen von der Druckwelle einer nahen Supernova. Sie zerfällt in Klumpen; aus einem davon entsteht dieser Stern.';
-    cloud.core = 'Keine Fusion – Energie aus der Kontraktion (Gravitation → Wärme)';
+    cloud.text = L(
+      'Eine kalte (10 K), dichte Wolke aus Wasserstoff, Helium und Staub zieht sich unter ihrer eigenen Schwerkraft zusammen – ' +
+        'oft angestoßen von der Druckwelle einer nahen Supernova. Sie zerfällt in Klumpen; aus einem davon entsteht dieser Stern.',
+      'A cold (10 K), dense cloud of hydrogen, helium and dust contracts under its own gravity. A shock wave from a nearby supernova often triggers the collapse. ' +
+        'The cloud breaks into clumps. One of them will become this star.');
+    cloud.core = L('Keine Fusion – Energie aus der Kontraktion (Gravitation → Wärme)', 'No fusion. Contraction converts gravitational energy to heat.');
 
     if (m < 0.075) {
       const bd = this.add('Protostern', 2e6, 'Proto', 0, [0, 0.05, 2600], [1, 0.003, 2700]);
@@ -335,10 +340,13 @@ export class StellarModel {
     const pro = this.add('Protostern', tKH, 'Proto', 0,
       [0, Math.max(L0 * 8, 2), 3600], [0.6, Math.max(L0 * 1.2, 0.6), Math.min(T0 * 0.85, 4300)], [1, L0, T0]);
     pro.m1 = m; pro.tc1 = TcMS * 0.95; pro.rho1 = rhoMS * 0.8;
-    pro.text = 'Im Zentrum der einstürzenden Wolke entsteht ein glühender Protostern, umgeben von einer Gas- und Staubscheibe (daraus können ' +
-      'Planeten werden). Er leuchtet nur durch Kontraktion – bis der Kern heiß genug für die Wasserstofffusion wird. Starke Ausflüsse (Jets) ' +
-      'fegen die Umgebung frei.';
-    pro.core = 'Kontraktion, gegen Ende erste Fusion (Deuterium, dann Wasserstoff)';
+    pro.text = L(
+      'Im Zentrum der einstürzenden Wolke entsteht ein glühender Protostern, umgeben von einer Gas- und Staubscheibe (daraus können ' +
+        'Planeten werden). Er leuchtet nur durch Kontraktion – bis der Kern heiß genug für die Wasserstofffusion wird. Starke Ausflüsse (Jets) ' +
+        'fegen die Umgebung frei.',
+      'A glowing protostar forms at the centre of the collapsing cloud. Planets may form in the disc of gas and dust around it. ' +
+        'Contraction powers its glow until the core gets hot enough for hydrogen fusion. Powerful jets clear the surrounding area.');
+    pro.core = L('Kontraktion, gegen Ende erste Fusion (Deuterium, dann Wasserstoff)', 'Contraction, then the first fusion reactions (deuterium followed by hydrogen)');
 
     const LTams = L0 * (m < 0.5 ? 1.3 : m < 1.3 ? 1.8 : 1.6), TTams = m < 1.3 ? T0 : T0 * 0.78;
     const ms = this.add('Hauptreihe', tMS, 'Star', 1, [0, L0, T0], [0.5, Math.sqrt(L0 * LTams) * 0.95, (T0 + TTams) / 2 * 1.01], [1, LTams, TTams]);
@@ -350,16 +358,22 @@ export class StellarModel {
     ms.core1 = Norm(tams);
     ms.reactions = cno
       ? ['CNO-Zyklus: ¹²C + 4 ¹H → ¹²C + ⁴He  (C, N, O nur als Katalysator)', `pp-Kette: ≈ ${g0(100 * Math.max(0.02, 1.3 / m * 0.2))} %`, '4 ¹H → ⁴He + 2 e⁺ + 2 ν + 26,7 MeV']
-      : ['pp-Kette: ¹H + ¹H → ²H + e⁺ + ν', '²H + ¹H → ³He + γ', '³He + ³He → ⁴He + 2 ¹H', 'netto: 4 ¹H → ⁴He + 26,7 MeV (0,7 % der Masse wird Energie)'];
-    ms.core = cno ? 'Wasserstoffbrennen (CNO-Zyklus) im konvektiven Kern' : 'Wasserstoffbrennen (pp-Kette)';
-    const transport = m < 0.35 ? 'Der ganze Stern ist konvektiv – er mischt sich durch und verbrennt fast seinen ganzen Wasserstoff.'
-      : m < 1.3 ? 'Innen wird die Energie durch Strahlung transportiert, außen brodelt eine Konvektionszone (wie bei der Sonne).'
-        : 'Der Kern ist konvektiv (der CNO-Zyklus ist extrem temperaturempfindlich), die Hülle strahlt.';
-    ms.text = `Die längste Phase: Im Kern verschmilzt Wasserstoff zu Helium. Der Strahlungsdruck hält der Schwerkraft genau die Waage – der Stern ist stabil. ` +
-      `${transport} Je schwerer der Stern, desto heißer und verschwenderischer: Ein Stern mit ${g(m)} Sonnenmassen strahlt ${g(L0, 3)} L☉ und ` +
-      `bleibt ≈ ${fmtYears(tMS)} auf der Hauptreihe.` + (tMS > 1.38e10 ? ' Das ist länger als das heutige Alter des Universums (13,8 Mrd. Jahre) – kein solcher Stern hat sie bisher verlassen.' : '');
+      : [L('pp-Kette: ¹H + ¹H → ²H + e⁺ + ν', 'pp chain: ¹H + ¹H → ²H + e⁺ + ν'), '²H + ¹H → ³He + γ', '³He + ³He → ⁴He + 2 ¹H',
+        L(`netto: 4 ¹H → ⁴He + ${F(26.7)} MeV (${F(0.7)} % der Masse wird Energie)`,
+          `net: 4 ¹H → ⁴He + ${F(26.7)} MeV (${F(0.7)}% of the mass becomes energy)`)];
+    ms.core = cno ? 'Wasserstoffbrennen (CNO-Zyklus) im konvektiven Kern' : L('Wasserstoffbrennen (pp-Kette)', 'Hydrogen burning (pp chain)');
+    const transport = m < 0.35 ? L('Der ganze Stern ist konvektiv – er mischt sich durch und verbrennt fast seinen ganzen Wasserstoff.', 'Convection mixes the whole star, allowing it to burn almost all its hydrogen.')
+      : m < 1.3 ? L('Innen wird die Energie durch Strahlung transportiert, außen brodelt eine Konvektionszone (wie bei der Sonne).', 'Radiation carries energy through the interior. Convection stirs the outer layers, as in the Sun.')
+        : L('Der Kern ist konvektiv (der CNO-Zyklus ist extrem temperaturempfindlich), die Hülle strahlt.', 'The temperature-sensitive CNO cycle drives convection in the core. Radiation carries energy through the envelope.');
+    ms.text = L(
+      `Die längste Phase: Im Kern verschmilzt Wasserstoff zu Helium. Der Strahlungsdruck hält der Schwerkraft genau die Waage – der Stern ist stabil. ` +
+        `${transport} Je schwerer der Stern, desto heißer und verschwenderischer: Ein Stern mit ${g(m)} Sonnenmassen strahlt ${g(L0, 3)} L☉ und ` +
+        `bleibt ≈ ${fmtYears(tMS)} auf der Hauptreihe.`,
+      `Hydrogen fuses into helium in the core during this longest stage. Outward pressure balances gravity and keeps the star stable. ` +
+        `${transport} More massive stars burn hotter and use up their fuel faster. At ${g(m)} M☉ this star shines at ${g(L0, 3)} L☉ ` +
+        `and spends about ${fmtYears(tMS)} on the main sequence.`) + (tMS > 1.38e10 ? L(' Das ist länger als das heutige Alter des Universums (13,8 Mrd. Jahre) – kein solcher Stern hat sie bisher verlassen.', ' This exceeds the current age of the Universe (13.8 billion years). No such star has left the main sequence yet.') : '');
     ms.onion = m < 0.35 ? [sh(1, El.H, 'H/He – voll konvektiv', true)]
-      : [sh(cno ? 0.2 : 0.1, El.He, 'Kern: H → He', true), sh(1, El.H, 'Hülle: H, He', false)];
+      : [sh(cno ? 0.2 : 0.1, El.He, L('Kern: H → He', 'Core: H → He'), true), sh(1, El.H, L('Hülle: H, He', 'Envelope: H, He'), false)];
 
     if (m < 0.5) this.lowMass(m, LTams, TTams);
     else if (m < 9.5 - 1.5 * Rot) this.intermediate(m, LTams, TTams, tMS);
@@ -387,13 +401,18 @@ export class StellarModel {
     const oNe = m > 7.0 - Rot;
     const zT = clamp(Z / 0.014, 1e-3, 3) ** -0.04;
     const Lsg = flash ? L1 * 1.6 : L1 * 1.05, Tsg = flash ? 5000 : 4600;
+    const shellBurning = L('Wasserstoff-Schalenbrennen', 'Hydrogen shell burning');
+    const envelope = L('Hülle', 'Envelope');
+    const hydrogenShell = L('H-Schale', 'H shell');
     const sg = this.add('Unterriese', (flash ? 0.08 : 0.01) * tMS, 'Star', 2, [0, L1, T1], [1, Lsg, Tsg]);
     sg.core1 = sg.core0.slice(); sg.tc1 = sg.tc0 * 1.4; sg.rho1 = flash ? 1e4 : sg.rho0 * 20;
-    sg.reactions = ['Schalenbrennen: 4 ¹H → ⁴He um den Heliumkern'];
-    sg.core = 'Heliumkern ohne Fusion, zieht sich zusammen'; sg.shellBurn = 'Wasserstoff-Schalenbrennen';
-    sg.text = 'Der Wasserstoff im Kern ist verbraucht. Der Heliumkern zieht sich zusammen und heizt sich auf, Wasserstoff brennt nun in einer Schale ' +
-      'darum herum. Die Hülle bläht sich auf und kühlt ab.' + (flash ? '' : ' Bei schweren Sternen geht das so schnell, dass man kaum welche in diesem Zustand sieht (Hertzsprung-Lücke).');
-    sg.onion = [sh(0.12, El.He, 'He-Kern (inaktiv)', false), sh(0.16, El.H, 'H-Schale', true), sh(1, El.H, 'Hülle', false)];
+    sg.reactions = [L('Schalenbrennen: 4 ¹H → ⁴He um den Heliumkern', 'Shell burning: 4 ¹H → ⁴He around the helium core')];
+    sg.core = L('Heliumkern ohne Fusion, zieht sich zusammen', 'Contracting helium core without fusion'); sg.shellBurn = shellBurning;
+    sg.text = L(
+      'Der Wasserstoff im Kern ist verbraucht. Der Heliumkern zieht sich zusammen und heizt sich auf, Wasserstoff brennt nun in einer Schale ' +
+        'darum herum. Die Hülle bläht sich auf und kühlt ab.',
+      'The core has run out of hydrogen. The helium core contracts and heats up while hydrogen burns in a shell around it. The envelope expands and cools.') + (flash ? '' : L(' Bei schweren Sternen geht das so schnell, dass man kaum welche in diesem Zustand sieht (Hertzsprung-Lücke).', ' Massive stars move through this stage so quickly that we rarely see them in it (the Hertzsprung gap).'));
+    sg.onion = [sh(0.12, El.He, L('He-Kern (inaktiv)', 'He core (inactive)'), false), sh(0.16, El.H, hydrogenShell, true), sh(1, El.H, envelope, false)];
 
     const Ltip = flash ? 2400 * m ** 0.3 : L1 * 1.5, Ttip = (flash ? 3300 : 4300 - 350 * Math.log10(m / 3)) * zT;
     const mRgb = m - (flash ? 0.2 * m * (Z / 0.014) ** 0.2 : 0.05 * m);
@@ -401,12 +420,16 @@ export class StellarModel {
       ? this.add('Roter Riese', 0.08 * tMS, 'Star', 2, [0, Lsg, Tsg], [0.4, Lsg * 6, Tsg * 0.87], [1, Ltip, Ttip])
       : this.add('Roter Riese', 0.02 * tMS, 'Star', 2, [0, Lsg, Tsg], [0.35, Lsg * 0.85, Ttip * 1.03], [1, Ltip, Ttip]);
     rg.m1 = mRgb; rg.tc1 = flash ? 9e7 : 1.0e8; rg.rho1 = flash ? 1e6 : 2e4;
-    rg.reactions = ['H-Schale: 4 ¹H → ⁴He (CNO-Zyklus)', 'Kern: noch keine Fusion'];
-    rg.core = flash ? 'entarteter Heliumkern (Elektronendruck hält ihn)' : 'Heliumkern heizt sich auf'; rg.shellBurn = 'Wasserstoff-Schalenbrennen';
-    rg.text = `Der Stern bläht sich auf das ${g0(Rad(Ltip, Ttip))}-Fache des Sonnenradius auf – die Sonne wird dabei Merkur und Venus ` +
-      'verschlucken. Die Oberfläche kühlt auf ≈ 3500 K ab (rot), die Leuchtkraft steigt auf das Tausendfache. Konvektion holt Fusionsprodukte an die Oberfläche ' +
-      '(erste Ausbaggerung), ein starker Wind trägt Masse ab.';
-    rg.onion = [sh(0.25, El.He, flash ? 'He-Kern (entartet)' : 'He-Kern', false), sh(0.28, El.H, 'H-Schale', true), sh(1, El.H, 'riesige konvektive Hülle', false)];
+    rg.reactions = [L('H-Schale: 4 ¹H → ⁴He (CNO-Zyklus)', 'H shell: 4 ¹H → ⁴He (CNO cycle)'), L('Kern: noch keine Fusion', 'Core: no fusion yet')];
+    rg.core = flash ? L('entarteter Heliumkern (Elektronendruck hält ihn)', 'Degenerate helium core supported by electron pressure') : L('Heliumkern heizt sich auf', 'Helium core heating up'); rg.shellBurn = shellBurning;
+    rg.text = L(
+      `Der Stern bläht sich auf das ${g0(Rad(Ltip, Ttip))}-Fache des Sonnenradius auf – die Sonne wird dabei Merkur und Venus ` +
+        'verschlucken. Die Oberfläche kühlt auf ≈ 3500 K ab (rot), die Leuchtkraft steigt auf das Tausendfache. Konvektion holt Fusionsprodukte an die Oberfläche ' +
+        '(erste Ausbaggerung), ein starker Wind trägt Masse ab.',
+      `The star expands to ${g0(Rad(Ltip, Ttip))} times the radius of the Sun. At this stage the Sun will engulf Mercury and Venus. ` +
+        'The surface cools to about 3500 K and turns red as luminosity increases a thousandfold. Convection brings fusion products to the surface ' +
+        '(first dredge-up), and a strong wind carries mass away.');
+    rg.onion = [sh(0.25, El.He, flash ? L('He-Kern (entartet)', 'He core (degenerate)') : L('He-Kern', 'He core'), false), sh(0.28, El.H, hydrogenShell, true), sh(1, El.H, L('riesige konvektive Hülle', 'Huge convective envelope'), false)];
     if (!flash) rg.text = `Die Hülle bläht sich auf ≈ ${g0(Rad(Ltip, Ttip))} Sonnenradien auf und kühlt ab – ein orangeroter Riese. Lange bleibt er nicht: ` +
       'Der Heliumkern ist nicht entartet und zündet ruhig, sobald er heiß genug ist.';
 
@@ -418,10 +441,14 @@ export class StellarModel {
     if (flash) {
       const hf = this.add('Helium-Blitz', 1e4, 'Flash', 2, [0, Ltip, Ttip], [1, Ltip * 0.6, Ttip * 1.03]);
       hf.event = true; hf.tc1 = 1.1e8; hf.rho1 = 5e4;
-      hf.reactions = ['3 ⁴He → ¹²C + 7,3 MeV (Drei-Alpha-Prozess, zündet schlagartig)'];
-      hf.core = 'Helium zündet explosionsartig im entarteten Kern';
-      hf.text = 'Bei 100 Mio. K zündet das Helium – in einem entarteten Kern explosionsartig: Für Sekunden setzt der Kern so viel Energie frei wie eine ' +
-        'ganze Galaxie. Nach außen dringt davon nichts; die Energie hebt die Entartung auf, der Kern dehnt sich aus. Danach schrumpft der Stern.';
+      hf.reactions = [L(`3 ⁴He → ¹²C + ${F(7.3)} MeV (Drei-Alpha-Prozess, zündet schlagartig)`,
+        `3 ⁴He → ¹²C + ${F(7.3)} MeV (triple-alpha process, sudden ignition)`)];
+      hf.core = L('Helium zündet explosionsartig im entarteten Kern', 'Helium ignites explosively in the degenerate core');
+      hf.text = L(
+        'Bei 100 Mio. K zündet das Helium – in einem entarteten Kern explosionsartig: Für Sekunden setzt der Kern so viel Energie frei wie eine ' +
+          'ganze Galaxie. Nach außen dringt davon nichts; die Energie hebt die Entartung auf, der Kern dehnt sich aus. Danach schrumpft der Stern.',
+        'At 100 million K, helium ignites explosively in the degenerate core. For a few seconds the core releases as much energy as an entire galaxy. ' +
+          'That energy lifts the degeneracy and expands the core without reaching the surface. The star then shrinks.');
       hf.onion = rg.onion;
     }
     const fHe = clamp(0.01 * m ** 1.3, 0.01, 0.12);
@@ -431,13 +458,15 @@ export class StellarModel {
       ? this.add('Heliumbrennen (Blaue Schleife)', fHe * tMS, 'Star', 2, [0, Lhb, 4200], [0.3, Lhb * 1.1, 4600], [0.55, Lhb * 1.25, Math.min(T1 * 0.5, 9000)], [0.8, Lhb * 1.3, 4800], [1, Lhb * 1.4, 4000])
       : this.add(flash ? (Thb > 6000 ? 'Horizontalast' : 'Roter Klumpen') : 'Heliumbrennen', fHe * tMS, 'Star', 2, [0, Ltip * 0.6, Ttip], [0.15, Lhb, Thb], [0.9, Lhb * 1.2, Thb * 0.97], [1, Lhb * 1.5, Thb * 0.9]);
     hb.tc0 = 1.1e8; hb.tc1 = 2e8; hb.rho0 = 2e4; hb.rho1 = 1e5; hb.core1 = heEnd;
-    hb.reactions = ['3 ⁴He → ¹²C + 7,3 MeV (Drei-Alpha-Prozess)', '¹²C + ⁴He → ¹⁶O + γ', 'Schale: 4 ¹H → ⁴He'];
-    hb.core = 'Heliumbrennen zu Kohlenstoff und Sauerstoff'; hb.shellBurn = 'Wasserstoff-Schalenbrennen';
+    hb.reactions = [L(`3 ⁴He → ¹²C + ${F(7.3)} MeV (Drei-Alpha-Prozess)`, `3 ⁴He → ¹²C + ${F(7.3)} MeV (triple-alpha process)`), '¹²C + ⁴He → ¹⁶O + γ', L('Schale: 4 ¹H → ⁴He', 'Shell: 4 ¹H → ⁴He')];
+    hb.core = L('Heliumbrennen zu Kohlenstoff und Sauerstoff', 'Helium fuses into carbon and oxygen'); hb.shellBurn = shellBurning;
     hb.text = flash
-      ? 'Ruhiges Heliumbrennen im Kern, Wasserstoff in einer Schale darum. Der Stern ist kleiner und heißer als zuvor. ' + (Thb > 6000 ? 'Metallarme Sterne sind dabei bläulich (Horizontalast in Kugelsternhaufen).' : 'Mit vielen schweren Elementen sammeln sie sich als „roter Klumpen“ im HR-Diagramm.')
+      ? L('Ruhiges Heliumbrennen im Kern, Wasserstoff in einer Schale darum. Der Stern ist kleiner und heißer als zuvor. ', 'Helium burns steadily in the core and hydrogen burns in a surrounding shell. The star is smaller and hotter than before. ') +
+        (Thb > 6000 ? L('Metallarme Sterne sind dabei bläulich (Horizontalast in Kugelsternhaufen).', 'Metal-poor stars appear blue (the horizontal branch in globular clusters).')
+          : L('Mit vielen schweren Elementen sammeln sie sich als „roter Klumpen“ im HR-Diagramm.', 'Stars rich in heavy elements gather in the red clump on the HR diagram.'))
       : 'Helium brennt im Kern zu Kohlenstoff und Sauerstoff. ' + (loop ? 'Der Stern läuft dabei eine „Blaue Schleife“: Er wird kurz heißer und kreuzt den Instabilitätsstreifen – dort pulsiert er als Cepheide, deren Periode seine Leuchtkraft verrät (Entfernungsmessung im Universum!).' : '');
     if (loop) hb.pulse = 0.08;
-    hb.onion = [sh(0.08, El.C, 'Kern: He → C, O', true), sh(0.14, El.He, 'Helium', false), sh(0.17, El.H, 'H-Schale', true), sh(1, El.H, 'Hülle', false)];
+    hb.onion = [sh(0.08, El.C, L('Kern: He → C, O', 'Core: He → C, O'), true), sh(0.14, El.He, 'Helium', false), sh(0.17, El.H, hydrogenShell, true), sh(1, El.H, envelope, false)];
 
     let Lagb = Math.min(3000 + 4000 * m, 6e4), Tagb = 3000 * zT;
     const Lagb0 = Lhb * 1.5, Ragb = Rad(Lagb, Tagb);
@@ -453,18 +482,29 @@ export class StellarModel {
     const agb = this.add('Asymptotischer Riesenast', 0.15 * fHe * tMS, 'Star', 2, [0, Lhb * 1.5, hbEndT],
       [0.5, Math.max(Lagb * 0.4, Math.sqrt(Lagb * Lagb0)), Math.max(3300 * zT, Tagb)], [1, Lagb, Tagb]);
     agb.m1 = mWD * 1.05; agb.tc1 = 3e8; agb.rho1 = 1e6; agb.pulse = 0.25; agb.core1 = heEnd;
-    agb.reactions = ['He-Schale: 3 ⁴He → ¹²C (in Blitzen, „thermische Pulse“)', 'H-Schale: 4 ¹H → ⁴He', 's-Prozess: langsamer Neutroneneinfang erzeugt Barium, Blei, …'];
-    agb.core = oNe ? 'entarteter Kern aus Sauerstoff, Neon, Magnesium' : 'entarteter Kohlenstoff-Sauerstoff-Kern'; agb.shellBurn = 'Helium- und Wasserstoffschale (abwechselnd)';
-    agb.text = 'Zwei Schalen brennen abwechselnd um den toten Kern – das Heliumbrennen setzt in Pulsen ein, der Stern pulsiert stark (Mira-Veränderliche). ' +
-      'Hier entsteht etwa die Hälfte aller Elemente schwerer als Eisen (s-Prozess). Kohlenstoff wird nach oben gebaggert (Kohlenstoffsterne), und ein ' +
-      'dichter, staubiger Wind bläst die Hülle davon – bis zu einer Zehntausendstel Sonnenmasse pro Jahr.';
+    agb.reactions = [
+      L('He-Schale: 3 ⁴He → ¹²C (in Blitzen, „thermische Pulse“)', 'He shell: 3 ⁴He → ¹²C (flashes called thermal pulses)'),
+      L('H-Schale: 4 ¹H → ⁴He', 'H shell: 4 ¹H → ⁴He'),
+      L('s-Prozess: langsamer Neutroneneinfang erzeugt Barium, Blei, …', 's-process: slow neutron capture produces barium, lead, …'),
+    ];
+    agb.core = oNe ? 'entarteter Kern aus Sauerstoff, Neon, Magnesium' : L('entarteter Kohlenstoff-Sauerstoff-Kern', 'Degenerate carbon–oxygen core'); agb.shellBurn = L('Helium- und Wasserstoffschale (abwechselnd)', 'Helium and hydrogen shells (alternating)');
+    agb.text = L(
+      'Zwei Schalen brennen abwechselnd um den toten Kern – das Heliumbrennen setzt in Pulsen ein, der Stern pulsiert stark (Mira-Veränderliche). ' +
+        'Hier entsteht etwa die Hälfte aller Elemente schwerer als Eisen (s-Prozess). Kohlenstoff wird nach oben gebaggert (Kohlenstoffsterne), und ein ' +
+        'dichter, staubiger Wind bläst die Hülle davon – bis zu einer Zehntausendstel Sonnenmasse pro Jahr.',
+      'Two shells take turns burning around the inactive core. Helium ignites in pulses and the star pulsates strongly (a Mira variable). ' +
+        'The s-process produces about half of the elements heavier than iron. Carbon rises to the surface, forming carbon stars. ' +
+        'A dense, dusty wind blows away the envelope at up to a ten-thousandth of a solar mass per year.');
     if (agbCut) {
       agb.years *= 0.5;
       agb.text += ` Hier wird er aber schon bei ≈ ${g0(this.RocheR)} Sonnenradien gebremst: Der Begleitstern (${g(this.CompM)} M☉, ${g(this.Sep)} AE entfernt) ` +
         'zieht die Hülle über den inneren Lagrange-Punkt ab – sie sammelt sich in der Bahnebene.';
     }
     if (oNe) agb.core1 = Norm(Comp(0, 0, 0.02, 0, 0.6, 0.3, 0.08));
-    agb.onion = [sh(mWD / Math.max(m, 1e-3) * 0.9, oNe ? El.Ne : El.C, oNe ? 'O-Ne-Mg-Kern' : 'C-O-Kern (entartet)', false), sh(0.6, El.He, 'He-Schale', true), sh(0.62, El.H, 'H-Schale', true), sh(1, El.H, 'Hülle (wird abgeblasen)', false)];
+    agb.onion = [
+      sh(mWD / Math.max(m, 1e-3) * 0.9, oNe ? El.Ne : El.C, oNe ? 'O-Ne-Mg-Kern' : L('C-O-Kern (entartet)', 'C-O core (degenerate)'), false),
+      sh(0.6, El.He, L('He-Schale', 'He shell'), true), sh(0.62, El.H, hydrogenShell, true), sh(1, El.H, L('Hülle (wird abgeblasen)', 'Envelope (blowing away)'), false),
+    ];
 
     if (m > 8.6 - Rot) {
       const c = this.add('Kernkollaps (Elektroneneinfang)', 1e-7, 'Collapse', 4, [0, Lagb, Tagb], [1, Lagb, Tagb]);
@@ -480,14 +520,18 @@ export class StellarModel {
 
     const pagb = this.add('Planetarischer Nebel', 3e4, 'Nebula', 4, [0, Lagb, Tagb], [0.25, Lagb * 0.9, 10000], [0.7, Lagb * 0.8, 80000], [1, Lagb * 0.4, 130000]);
     pagb.m1 = mWD; pagb.tc1 = 2e8; pagb.rho1 = 1e6;
-    pagb.reactions = ['letztes Schalenbrennen erlischt', 'UV-Licht ionisiert den Nebel: O III (grün), H-α (rot), N II'];
-    pagb.core = 'Nackter Kern wird sichtbar'; pagb.shellBurn = 'erlischt';
-    pagb.text = `Die abgestoßene Hülle (${g(m - mWD, 1)} Sonnenmassen) dehnt sich mit ≈ 20 km/s aus. Der freigelegte, über 100 000 K heiße Kern bringt sie mit seinem UV-Licht ` +
-      'zum Leuchten – ein planetarischer Nebel (mit Planeten hat er nichts zu tun, der Name stammt von alten Teleskopen). Nach ≈ 20 000 Jahren verblasst er. ' +
-      'Das ausgestoßene Gas, angereichert mit Kohlenstoff, Stickstoff und s-Elementen, wird zum Baumaterial neuer Sterne und Planeten.';
+    pagb.reactions = [L('letztes Schalenbrennen erlischt', 'The last shell stops burning'), L('UV-Licht ionisiert den Nebel: O III (grün), H-α (rot), N II', 'UV light ionises the nebula: O III (green), H-α (red), N II')];
+    pagb.core = L('Nackter Kern wird sichtbar', 'The exposed core becomes visible'); pagb.shellBurn = L('erlischt', 'Dying out');
+    pagb.text = L(
+      `Die abgestoßene Hülle (${g(m - mWD, 1)} Sonnenmassen) dehnt sich mit ≈ 20 km/s aus. Der freigelegte, über 100 000 K heiße Kern bringt sie mit seinem UV-Licht ` +
+        'zum Leuchten – ein planetarischer Nebel (mit Planeten hat er nichts zu tun, der Name stammt von alten Teleskopen). Nach ≈ 20 000 Jahren verblasst er. ' +
+        'Das ausgestoßene Gas, angereichert mit Kohlenstoff, Stickstoff und s-Elementen, wird zum Baumaterial neuer Sterne und Planeten.',
+      `The ejected envelope (${g(m - mWD, 1)} M☉) expands at about 20 km/s. The exposed core is hotter than ${N(100000)} K. Its UV light makes the gas glow. ` +
+        `The name “planetary nebula” comes from its appearance in early telescopes. It fades after about ${N(20000)} years. ` +
+        'The gas, enriched with carbon, nitrogen and s-process elements, will help form new stars and planets.');
     pagb.onion = [sh(1, oNe ? El.Ne : El.C, oNe ? 'O-Ne-Mg' : 'C-O', false)];
     const wd = this.whiteDwarf(mWD, oNe ? 'Sauerstoff-Neon' : 'Kohlenstoff-Sauerstoff', 1.3e5);
-    wd.onion = [sh(0.98, oNe ? El.Ne : El.C, oNe ? 'O-Ne-Mg (entartet)' : 'C-O (entartet, kristallisiert)', false), sh(1, El.He, 'dünne He/H-Haut', false)];
+    wd.onion = [sh(0.98, oNe ? El.Ne : El.C, oNe ? 'O-Ne-Mg (entartet)' : L('C-O (entartet, kristallisiert)', 'C-O (degenerate, crystallising)'), false), sh(1, El.He, L('dünne He/H-Haut', 'Thin He/H layer'), false)];
     if (this.bipolar) pagb.text += ' Weil ' + (this.CompM > 0 ? 'ein Begleiter das Gas in der Bahnebene staut' : 'der Stern schnell rotierte') +
       ', kann es nur entlang der Pole entweichen – der Nebel wird zweilappig (bipolar), wie der Schmetterlingsnebel.';
     this.ending = `Planetarischer Nebel → ${oNe ? 'O-Ne' : 'C-O'}-Weißer Zwerg (${g(mWD)} M☉)`;
@@ -584,12 +628,17 @@ export class StellarModel {
     }
     const wd = this.add('Weißer Zwerg', 1e10, 'WhiteDwarf', 5, [0, 1, T0], [0.1, 1, 30000], [0.5, 1, 9000], [1, 1, 4000]);
     wd.rFixed = R; wd.m1 = wd.m0 = mWD; wd.tc0 = 1e8; wd.tc1 = 3e6; wd.rho0 = wd.rho1 = 1e6 * (mWD / 0.6) ** 2;
-    wd.reactions = ['keine Fusion mehr – nur Auskühlen'];
-    wd.core = `entarteter Kern aus ${kind}, getragen vom Druck der Elektronen`;
+    wd.reactions = [L('keine Fusion mehr – nur Auskühlen', 'Fusion has stopped. The star cools.')];
+    const composition = kind === 'Kohlenstoff-Sauerstoff' ? 'carbon–oxygen' : kind === 'Sauerstoff-Neon' ? 'oxygen–neon' : 'helium';
+    wd.core = L(`entarteter Kern aus ${kind}, getragen vom Druck der Elektronen`, `Degenerate ${composition} core supported by electron pressure`);
     const earth = R * RSunKm / 6371;
-    wd.text = `Übrig bleibt ein weißer Zwerg: ${g(mWD)} Sonnenmassen in einer Kugel von ${g0(R * RSunKm)} km – nur ${g(earth, 1)}-mal so groß wie die Erde. Ein Teelöffel davon ` +
-      'wöge Tonnen. Ihn trägt allein der Quantendruck der Elektronen (Pauli-Prinzip), deshalb kann er höchstens 1,44 Sonnenmassen haben (Chandrasekhar-Grenze). ' +
-      'Er kühlt über Milliarden Jahre aus, sein Kern kristallisiert zu einem „Diamanten“ – nach > 10¹⁵ Jahren wäre er ein schwarzer Zwerg.';
+    wd.text = L(
+      `Übrig bleibt ein weißer Zwerg: ${g(mWD)} Sonnenmassen in einer Kugel von ${g0(R * RSunKm)} km – nur ${g(earth, 1)}-mal so groß wie die Erde. Ein Teelöffel davon ` +
+        'wöge Tonnen. Ihn trägt allein der Quantendruck der Elektronen (Pauli-Prinzip), deshalb kann er höchstens 1,44 Sonnenmassen haben (Chandrasekhar-Grenze). ' +
+        'Er kühlt über Milliarden Jahre aus, sein Kern kristallisiert zu einem „Diamanten“ – nach > 10¹⁵ Jahren wäre er ein schwarzer Zwerg.',
+      `A white dwarf remains. It packs ${g(mWD)} M☉ into a sphere with a radius of ${N(R * RSunKm)} km, just ${g(earth, 1)} times the radius of Earth. ` +
+        `A teaspoon of it would weigh tonnes. Electron degeneracy pressure alone supports it, limiting its mass to ${F(1.44, 2)} M☉ (the Chandrasekhar limit). ` +
+        'It cools over billions of years and its core crystallises like a diamond. After more than 10¹⁵ years it would be a black dwarf.');
     wd.core1 = wd.core0;
     this.remnantMass = mWD; this.remnant = `Weißer Zwerg (${kind}, ${g(mWD)} M☉)`;
     return wd;
