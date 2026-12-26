@@ -41,6 +41,9 @@ const TABS: [string, IconName, () => string][] = [
 const ORDER = ['home', 'star', 'solar', 'games', 'rogue', 'play', 'device', 'more', 'prime', 'ai', 'ram', 'bh', 'lab', 'board', 'check', 'info'];
 
 function renderTabs() {
+  backBtn.setAttribute('aria-label', L('Zurück', 'Back'));
+  searchBtn.setAttribute('aria-label', L('Register', 'Index'));
+  helpBtn.setAttribute('aria-label', L('Hilfe', 'Help'));
   tabsEl.querySelectorAll('button').forEach(b => b.remove());
   for (const [id, ic, label] of TABS) {
     const b = h('button', { 'data-tab': id, onclick: () => { sfx.tap(); void go(id); } });

@@ -26,6 +26,14 @@ const ICON_OFF = () => svgIcon(SPK + '<path d="M16 9.5l5 5M21 9.5l-5 5"/>');
 const ICON_ROUTE = () => svgIcon('<path d="M5 19c4 0 3-7 7-7s3-7 7-7"/><circle cx="5" cy="19" r="1.6"/><circle cx="19" cy="5" r="1.6"/>');
 const MASSES = [0.05, 0.3, 1, 2, 5, 8, 15, 25, 40, 90, 200];
 const GROUP_COL = ['#6c7aa8', '#ffd25a', '#ff8a3d', '#ff4f6d', '#b07cff', '#58c7ff'];
+// Keep the model names stable: journeyLine and the simulation use them as keys.
+const phaseNames: Record<string, string> = {
+  Molekülwolke: 'Molecular cloud', Protostern: 'Protostar', Hauptreihe: 'Main sequence', Unterriese: 'Subgiant',
+  'Roter Riese': 'Red giant', 'Helium-Blitz': 'Helium flash', Horizontalast: 'Horizontal branch', 'Roter Klumpen': 'Red clump',
+  'Asymptotischer Riesenast': 'Asymptotic giant branch', 'Planetarischer Nebel': 'Planetary nebula', 'Weißer Zwerg': 'White dwarf',
+};
+const phaseName = (name: string) => L(name, phaseNames[name] ?? name);
+
 const GROUP_NAME = () => [L('Entstehung', 'Birth'), L('Hauptreihe', 'Main sequence'), L('Riese', 'Giant'), L('Spätes Brennen', 'Late burning'), L('Ende', 'End'), L('Überrest', 'Remnant')];
 type Tab = 'phase' | 'inside' | 'hr' | 'end';
 let lastTab: Tab = 'phase';
@@ -123,7 +131,7 @@ export function mountStar(root: HTMLElement) {
   function buildBar() {
     bar.innerHTML = '';
     const tot = model.totalWeight;
-    model.segs.forEach((s, k) => bar.append(h('i', { style: { flex: String(s.weight / tot), background: GROUP_COL[s.group] }, title: s.name, 'data-k': String(k) })));
+    model.segs.forEach((s, k) => bar.append(h('i', { style: { flex: String(s.weight / tot), background: GROUP_COL[s.group] }, title: phaseName(s.name), 'data-k': String(k) })));
   }
 
   // Zeitleiste ziehen
@@ -265,7 +273,7 @@ export function mountStar(root: HTMLElement) {
           h('span', { class: 'badge', style: { color: GROUP_COL[s.group], borderColor: GROUP_COL[s.group] } }, GROUP_NAME()[s.group]),
           h('span', { class: 'badge' }, `${L('Dauer', 'Duration')} ≈ ${fmtYears(s.years)}`)),
         actEl,
-        isEn() ? h('p', { class: 'muted small', style: { marginTop: '8px' } }, 'Phase descriptions are in German (as in the desktop version).') : '',
+        isEn() && !phaseNames[s.name] ? h('p', { class: 'muted small', style: { marginTop: '8px' } }, 'This phase description is in German.') : '',
         s.look === 'BlackHole' ? bhButton() : '');
     } else {
       tabBody.append(
@@ -280,7 +288,7 @@ export function mountStar(root: HTMLElement) {
         yieldsBlock(),
         model.segs[model.segs.length - 1].look === 'BlackHole' ? bhButton() : '',
         h('div', { class: 'sl-phases' }, model.segs.map((x, k) => h('button', { class: 'sl-ph' + (k === st.seg ? ' on' : ''), onclick: () => { stopJourney(); prog = model.progressFromU(k + 0.02); playing = false; syncPlay(); } },
-          h('i', { style: { background: GROUP_COL[x.group] } }), h('span', null, x.name), h('small', null, fmtYears(x.years))))));
+          h('i', { style: { background: GROUP_COL[x.group] } }), h('span', null, phaseName(x.name)), h('small', null, fmtYears(x.years))))));
     }
   }
 
@@ -336,7 +344,7 @@ export function mountStar(root: HTMLElement) {
     if (k !== jSeg) {
       jSeg = k;
       const s = model.segs[k];
-      capK.textContent = `${String(k + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')} · ${s.name}`;
+      capK.textContent = `${String(k + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')} · ${phaseName(s.name)}`;
       capT.textContent = journeyLine(s);
     }
   }
@@ -475,7 +483,7 @@ export function mountStar(root: HTMLElement) {
       shownSeg = st.seg;
       const s = model.segs[st.seg];
       phaseK.textContent = `${String(st.seg + 1).padStart(2, '0')} / ${String(model.segs.length).padStart(2, '0')} — ${GROUP_NAME()[s.group]}`;
-      scramble(phaseN, s.name, 380);
+      scramble(phaseN, phaseName(s.name), 380);
       bar.querySelectorAll('i').forEach((e, k) => e.classList.toggle('on', k === st.seg));
       if (s.event && !snd.on) sfx.module();
       if (s.look === 'Supernova' && (playing || journey)) snd.thud();

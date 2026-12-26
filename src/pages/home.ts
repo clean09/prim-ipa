@@ -148,7 +148,7 @@ export function mountHome(root: HTMLElement) {
     h('div', { class: 'ed-list' },
       row(['sun', 30], L('Sternenleben', 'Star life'), L('Masse wählen, Leben vorspulen, ins Innere schneiden', 'Pick a mass, scrub through its life, cut inside'), '', '', 'star'),
       row(['blackhole', 28], L('Singularität', 'Singularity'), L('Raytracing durch gekrümmte Raumzeit', 'Ray tracing through curved spacetime'), bh ? N(bh.points ?? 0) : '', L('Punkte', 'points'), 'bh'),
-      row(['nebula', 130], L('Mathe-Labor', 'Math lab'), 'π · Fibonacci · N-Körper · Collatz', '', '', 'lab')),
+      row(['nebula', 130], L('Mathe-Labor', 'Math lab'), `π · Fibonacci · ${L('N-Körper', 'N-body')} · Collatz`, '', '', 'lab')),
     sec('03', L('Spiele', 'Games'), lv ? `Level ${lv}` : ''),
     h('div', { class: 'ed-list' },
       row(['ringed', 330], L('Primzahl-Spiele', 'Prime games'), L('Jagd · Blitz · Planetenspalter · Mathe-Profi · π', 'Hunt · Blitz · Splitter · Math pro · π'), lv ? String(lv) : '', 'Level', 'games')),
