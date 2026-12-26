@@ -98,7 +98,7 @@ const SOCS: SocEntry[] = [
   { match: /s5e9945|Exynos ?2400|Xclipse 940/i, name: 'Exynos 2400', vendor: 'samsung', node: '4 nm', gpu: 'Xclipse 940', npu: 'NPU', clusters: [C(1, 3.2, 'Cortex-X4'), C(5, 2.9, 'Cortex-A720'), C(4, 1.95, 'Cortex-A520')] },
   { match: /s5e9925|Exynos ?2200|Xclipse 920/i, name: 'Exynos 2200', vendor: 'samsung', node: '4 nm', gpu: 'Xclipse 920', npu: 'NPU', clusters: [C(1, 2.8, 'Cortex-X2'), C(3, 2.5, 'Cortex-A710'), C(4, 1.8, 'Cortex-A510')] },
   { match: /s5e9840|Exynos ?2100/i, name: 'Exynos 2100', vendor: 'samsung', node: '5 nm', gpu: 'Mali-G78 MP14', npu: 'NPU', clusters: [C(1, 2.9, 'Cortex-X1'), C(3, 2.8, 'Cortex-A78'), C(4, 2.2, 'Cortex-A55')] },
-  { match: /s5e8845|Exynos ?1480|Xclipse 530/i, name: 'Exynos 1480', vendor: 'samsung', node: '4 nm', gpu: 'Xclipse 530', npu: 'NPU', clusters: [C(4, 0, 'Performance'), C(4, 0, 'Effizienz')] },
+  { match: /s5e8845|Exynos ?1480|Xclipse 530/i, name: 'Exynos 1480', vendor: 'samsung', node: '4 nm', gpu: 'Xclipse 530', npu: 'NPU', clusters: [C(4, 2.75, 'Cortex-A78'), C(4, 2.0, 'Cortex-A55')] },
   { match: /s5e8835|Exynos ?1380/i, name: 'Exynos 1380', vendor: 'samsung', node: '5 nm', gpu: 'Mali-G68 MP5', npu: 'NPU', clusters: [C(4, 2.4, 'Cortex-A78'), C(4, 2.0, 'Cortex-A55')] },
   // MediaTek
   { match: /MT6991|Dimensity ?9400|Immortalis-G925/i, name: 'Dimensity 9400', vendor: 'mediatek', node: '3 nm', gpu: 'Immortalis-G925', npu: 'APU', clusters: [C(1, 3.63, 'Cortex-X925'), C(3, 3.3, 'Cortex-X4'), C(4, 2.4, 'Cortex-A720')] },
