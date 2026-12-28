@@ -26,6 +26,25 @@ function append(el: Node, c: Child) {
   el.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
 }
 
+/** Klickbare Kachel per Tastatur/Screenreader bedienbar machen (role=button,
+ *  Enter löst bei keydown aus, Space verhindert Scrollen und löst bei keyup
+ *  aus – wie ein natives <button>). Idempotent; nicht auf Kacheln mit
+ *  echten Buttons/Links darin anwenden (verschachtelt interaktiv). */
+export function asButton<T extends HTMLElement>(el: T): T {
+  if (el.dataset.asButton) return el;
+  el.dataset.asButton = '1';
+  if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
+  if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); el.click(); }
+    else if (e.key === ' ') e.preventDefault();
+  });
+  el.addEventListener('keyup', e => {
+    if (e.key === ' ') { e.preventDefault(); el.click(); }
+  });
+  return el;
+}
+
 /** Kachel mit Titel + Wert; gibt Setter zurück. */
 export function tiles(titles: string[]) {
   const vals: Record<string, HTMLElement> = {};
@@ -86,14 +105,34 @@ export function checkBox() {
 // ------------------------------------------------------------------------------------------- Sheet
 export function sheet(title: string, ...content: Child[]) {
   const root = document.getElementById('sheet-root')!;
-  const close = () => { bg.remove(); s.remove(); };
+  const prev = document.activeElement as HTMLElement | null;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey);
+    bg.remove(); s.remove();
+    if (prev?.isConnected) prev.focus();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { bg.click(); return; }
+    if (e.key !== 'Tab') return;
+    const focusable = [...s.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')].filter(el => !(el as HTMLButtonElement).disabled);
+    if (!focusable.length) { e.preventDefault(); s.focus(); return; }
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (!s.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  };
   const bg = h('div', { class: 'sheet-bg', onclick: close });
-  const s = h('div', { class: 'sheet', role: 'dialog' }, h('div', { class: 'grab' }), h('h2', null, title), content);
+  const s = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: -1 }, h('div', { class: 'grab' }), h('h2', null, title), content);
   // nach unten wischen schließt
   let y0 = -1;
   s.addEventListener('touchstart', e => { y0 = s.scrollTop <= 0 ? e.touches[0].clientY : -1; }, { passive: true });
-  s.addEventListener('touchend', e => { if (y0 >= 0 && e.changedTouches[0].clientY - y0 > 90) close(); }, { passive: true });
+  s.addEventListener('touchend', e => { if (y0 >= 0 && e.changedTouches[0].clientY - y0 > 90) bg.click(); }, { passive: true });
   root.append(bg, s);
+  document.addEventListener('keydown', onKey);
+  s.focus();
   return close;
 }
 

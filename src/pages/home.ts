@@ -6,7 +6,7 @@ import { go } from '../core/nav';
 import { ScoreEntry, VERSION, scores, settings } from '../core/store';
 import { levelOf } from '../games/progress';
 import { gpuName } from '../gl/glutil';
-import { h } from '../ui/dom';
+import { h, asButton } from '../ui/dom';
 import { detectDevice } from '../core/devices';
 import { XRay } from '../ui/xray';
 import { rankFor } from '../ui/fx';
@@ -41,11 +41,11 @@ export function mountHome(root: HTMLElement) {
   const mem = memoryGB();
   let n = 0;
   const row = (art: [SpaceKind, number], title: string, sub: string, value: string, unit: string, target: string) => {
-    const el = h('div', { class: 'ed', style: spaceStyle(art[0], art[1]) as any, onclick: () => go(target) },
+    const el = asButton(h('div', { class: 'ed', style: spaceStyle(art[0], art[1]) as any, onclick: () => go(target) },
       h('div', { class: 'art' }),
       h('span', { class: 'n' }, String(++n).padStart(2, '0')),
       h('div', { class: 't' }, h('b', null, title), h('small', null, sub)),
-      value ? h('div', { class: 'v' }, h('b', null, value), unit) : h('span', { class: 'go' }, icon('arrow')));
+      value ? h('div', { class: 'v' }, h('b', null, value), unit) : h('span', { class: 'go' }, icon('arrow'))));
     el.addEventListener('pointerdown', () => el.classList.add('hot'));
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => setTimeout(() => el.classList.remove('hot'), 220)));
     return el;
@@ -77,12 +77,12 @@ export function mountHome(root: HTMLElement) {
   const kv = h('dl', { class: 'kv' }, h('dt', null, 'CPU'), h('dd', null, `${cores()} ${L('Kerne', 'cores')}`), h('dt', null, 'GPU'), h('dd', null, gpu()));
   const pts = h('div', { class: 'big', style: { fontSize: '34px', marginTop: '12px' } }, '–');
   const rk = devBest ? rankFor('device', devBest.points ?? 0) : null;
-  const devCard = h('div', { class: 'hero devc', onclick: () => go('device') },
+  const devCard = asButton(h('div', { class: 'hero devc', onclick: () => go('device') },
     h('div', { style: { minWidth: '0' } },
       h('div', { class: 'lbl' }, L('Dein Gerät', 'Your device')), devName, kv,
       devBest ? h('div', null, pts, h('div', { class: 'label', style: { color: rk!.color } }, `${L('Punkte', 'points')} · ${rk!.name}`))
         : h('div', { class: 'badge', style: { marginTop: '12px' } }, L('Noch nicht geprüft → Check starten', 'Not tested yet → start check'))),
-    xrayBox);
+    xrayBox));
   if (devBest) countUp(pts, devBest.points ?? 0, v => N(v));
   void detectDevice().then(d => {
     devName.textContent = d.name;
@@ -98,12 +98,12 @@ export function mountHome(root: HTMLElement) {
 
   // ---------------------------------------------------------------- Sternenleben als Titelbild (echter Renderer, die Sonne)
   const fc = h('canvas');
-  const feat = h('div', { class: 'feat', onclick: () => go('star') },
+  const feat = asButton(h('div', { class: 'feat', onclick: () => go('star') },
     fc, h('span', { class: 'new' }, L('NEU · 4.0', 'NEW · 4.0')),
     h('span', { class: 'k' }, L('Simulation', 'Simulation')),
     h('b', null, L('Sternen­leben', 'Star life')),
     h('small', null, L('Von der Gaswolke bis zur Supernova – innen steuert außen.', 'From gas cloud to supernova – the inside drives the outside.')),
-    h('span', { class: 'cta' }, icon('arrow')));
+    h('span', { class: 'cta' }, icon('arrow'))));
   spotlight(feat);
   let view: StarView | null = null, alive = true;
   try {

@@ -4,7 +4,7 @@ import { platform } from '../core/native';
 import { rebuild } from '../core/nav';
 import { VERSION, saveSettings, settings } from '../core/store';
 import { applyTheme, ACCENTS, DESIGNS, switchDesign } from '../core/theme';
-import { h, seg, toggle } from '../ui/dom';
+import { h, seg, toggle, asButton } from '../ui/dom';
 import { sfx } from '../ui/fx';
 
 export function mountInfo(root: HTMLElement) {
@@ -50,13 +50,13 @@ function designPicker() {
   };
   for (const d of DESIGNS) {
     const [ff, fw, fs, cs] = fonts[d.id];
-    const c = h('div', { class: 'dcard' + (d.id === cur ? ' on' : ''), style: { '--dbg': d.bg, '--dink': d.ink, '--dff': ff, '--dfw': fw, '--dfs': fs, '--dcase': cs } as any,
+    const c = asButton(h('div', { class: 'dcard' + (d.id === cur ? ' on' : ''), 'aria-pressed': String(d.id === cur), style: { '--dbg': d.bg, '--dink': d.ink, '--dff': ff, '--dfw': fw, '--dfs': fs, '--dcase': cs } as any,
       onclick: (e: MouseEvent) => {
-        grid.querySelectorAll('.dcard').forEach(x => x.classList.remove('on')); c.classList.add('on');
-        switchDesign(() => { saveSettings({ design: d.id }); applyTheme(); }, e.clientX, e.clientY);
+        grid.querySelectorAll('.dcard').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); c.classList.add('on'); c.setAttribute('aria-pressed', 'true');
+        switchDesign(() => { saveSettings({ design: d.id }); applyTheme(); }, e.clientX || innerWidth / 2, e.clientY || innerHeight / 2);
       } },
       h('div', { class: 'sw' }, h('i', { style: { background: d.accent } }), h('i', { style: { background: d.accent2 } }), h('i', { style: { background: d.ink } })),
-      h('div', null, h('b', null, L(d.de, d.en)), h('br'), h('small', null, L(d.tagDe, d.tagEn))));
+      h('div', null, h('b', null, L(d.de, d.en)), h('br'), h('small', null, L(d.tagDe, d.tagEn)))));
     grid.append(c);
   }
   return grid;

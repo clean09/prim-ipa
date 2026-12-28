@@ -2,16 +2,16 @@
 import { L } from '../core/i18n';
 import { go } from '../core/nav';
 import { VERSION } from '../core/store';
-import { h } from '../ui/dom';
+import { h, asButton } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { SpaceKind, spaceStyle } from '../ui/cosmos';
 
 export function mountMore(root: HTMLElement) {
   let n = 0;
   const row = (art: [SpaceKind, number], title: string, sub: string, target: string) => {
-    const el = h('div', { class: 'ed', style: spaceStyle(art[0], art[1]) as any, onclick: () => go(target) },
+    const el = asButton(h('div', { class: 'ed', style: spaceStyle(art[0], art[1]) as any, onclick: () => go(target) },
       h('div', { class: 'art' }), h('span', { class: 'n' }, String(++n).padStart(2, '0')),
-      h('div', { class: 't' }, h('b', null, title), h('small', null, sub)), h('span', { class: 'go' }, icon('arrow')));
+      h('div', { class: 't' }, h('b', null, title), h('small', null, sub)), h('span', { class: 'go' }, icon('arrow'))));
     el.addEventListener('pointerdown', () => el.classList.add('hot'));
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => setTimeout(() => el.classList.remove('hot'), 220)));
     return el;
